@@ -105,6 +105,23 @@ begin
  insert into public.audit_logs(user_id,action,details) values(auth.uid(),'professional_application_review',jsonb_build_object('application_id',a.id,'applicant_id',a.user_id,'type',a.application_type,'approved',p_approved));
 end $$;
 
+alter table public.withdrawal_requests add column if not exists wallet_id uuid references public.wallets(id);
+
+create or replace function public.request_withdrawal(p_amount numeric,p_provider text,p_destination text)
+returns uuid language plpgsql security definer set search_path=public as $
+declare w public.wallets; v_type public.app_role; v_id uuid;
+begin
+ if auth.uid() is null or p_amount is null or p_amount<=0 or nullif(trim(p_provider),'') is null or nullif(trim(p_destination),'') is null then raise exception 'invalid withdrawal request'; end if;
+ select role into v_type from public.user_roles where user_id=auth.uid() and role in ('captain','business') order by case when role='captain' then 1 else 2 end limit 1;
+ if v_type is null then raise exception 'professional role required'; end if;
+ select * into w from public.wallets where owner_id=auth.uid() and wallet_type=v_type for update;
+ if not found or w.balance<p_amount then raise exception 'insufficient funds'; end if;
+ update public.wallets set balance=balance-p_amount where id=w.id;
+ insert into public.wallet_transactions(wallet_id,amount,direction,kind,description) values(w.id,p_amount,'debit','withdrawal_hold','حجز مبلغ طلب سحب');
+ insert into public.withdrawal_requests(user_id,wallet_id,amount,provider,destination) values(auth.uid(),w.id,p_amount,trim(p_provider),trim(p_destination)) returning id into v_id;
+ return v_id;
+end $;
+
 create table if not exists public.wallet_transfers (
  id uuid primary key default gen_random_uuid(),
  sender_wallet_id uuid not null references public.wallets(id),
@@ -128,11 +145,11 @@ declare sw public.wallets; rw public.wallets; rid uuid; v_id uuid; v_phone text;
 begin
  if auth.uid() is null or p_amount is null or p_amount<=0 then raise exception 'invalid transfer'; end if;
  select phone into v_phone from public.profiles where id=auth.uid();
- select * into sw from public.wallets where owner_id=auth.uid() and wallet_type in ('citizen','captain','business') limit 1;
+ select * into sw from public.wallets where owner_id=auth.uid() and wallet_type in ('citizen','captain','business') order by case wallet_type when 'captain' then 1 when 'business' then 2 else 3 end limit 1;
  if not found then raise exception 'sender wallet not found'; end if;
  if (select count(*) from public.profiles where phone=trim(p_recipient_phone) and id<>auth.uid())<>1 then raise exception 'رقم المستلم غير موجود أو غير فريد'; end if;
  select id into rid from public.profiles where phone=trim(p_recipient_phone) and id<>auth.uid();
- select * into rw from public.wallets where owner_id=rid and wallet_type in ('citizen','captain','business') limit 1;
+ select * into rw from public.wallets where owner_id=rid and wallet_type in ('citizen','captain','business') order by case when wallet_type=sw.wallet_type then 0 when wallet_type='citizen' then 1 else 2 end limit 1;
  if not found then raise exception 'recipient wallet not found'; end if;
  perform 1 from public.wallets where id in (sw.id,rw.id) order by id for update;
  select * into sw from public.wallets where id=sw.id;
@@ -162,9 +179,13 @@ begin
   update public.withdrawal_requests set status='paid',provider_reference=trim(p_provider_reference),reviewed_by=auth.uid() where id=r.id;
  else
   if nullif(trim(p_reason),'') is null then raise exception 'rejection reason required'; end if;
-  select role into wt from public.user_roles where user_id=r.user_id and role in ('captain','business') limit 1;
-  if wt is null then raise exception 'wallet role unavailable'; end if;
-  select * into w from public.wallets where owner_id=r.user_id and wallet_type=wt for update;
+  if r.wallet_id is not null then
+   select * into w from public.wallets where id=r.wallet_id for update;
+  else
+   select role into wt from public.user_roles where user_id=r.user_id and role in ('captain','business') order by case when role='captain' then 1 else 2 end limit 1;
+   if wt is null then raise exception 'wallet role unavailable'; end if;
+   select * into w from public.wallets where owner_id=r.user_id and wallet_type=wt for update;
+  end if;
   update public.wallets set balance=balance+r.amount where id=w.id;
   insert into public.wallet_transactions(wallet_id,amount,direction,kind,reference_id,description)
    values(w.id,r.amount,'credit','withdrawal_refund',r.id,trim(p_reason));
