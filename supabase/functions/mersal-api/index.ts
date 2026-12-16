@@ -55,6 +55,7 @@ Deno.serve(async req => {
           .find(role => roleNames.includes(role)) || "citizen";
         let wallet: any = null;
         let transactions: any[] = [];
+        let products: any[] = [];
         if (["citizen", "captain", "business"].includes(primaryRole)) {
           const { data: w, error: walletError } = await admin.from("wallets")
             .select("id,balance,currency,wallet_type")
@@ -83,6 +84,9 @@ Deno.serve(async req => {
         let paymentMethods: any[] = [];
         let zones: any[] = [], deliveryPrices: any[] = [];
         if (primaryRole === "citizen") {
+          const { data: p, error: productError } = await admin.from("business_products").select("id,business_id,name,description,category,price,image_path").eq("active", true).order("created_at", { ascending: false }).limit(100);
+          if (productError) fail(productError);
+          products = p || [];
           const { data: methods, error: methodsError } = await admin.from("payment_methods")
             .select("id,name,account_name,account_number,instructions")
             .eq("active", true).order("name");
@@ -141,6 +145,9 @@ Deno.serve(async req => {
           application = app;
         }
         if (primaryRole === "business") {
+          const { data: p, error: productError } = await admin.from("business_products").select("id,name,description,category,price,image_path,active,created_at").eq("business_id", user.id).order("created_at", { ascending: false });
+          if (productError) fail(productError);
+          products = p || [];
           const { data: b, error } = await admin.from("business_profiles")
             .select("business_name,business_type,city,address").eq("user_id", user.id).maybeSingle();
           if (error) fail(error);
@@ -149,7 +156,7 @@ Deno.serve(async req => {
         data = {
           profile, roles: roleNames, wallet, transactions, orders: orders || [],
           payment_methods: paymentMethods, professional_status: application?.status || null,
-          application, business, stats, topups, withdrawals, applications, admin_payment_methods: adminPaymentMethods, zones, delivery_prices: deliveryPrices
+          application, business, products, stats, topups, withdrawals, applications, admin_payment_methods: adminPaymentMethods, zones, delivery_prices: deliveryPrices
         };
         break;
       }
@@ -214,6 +221,33 @@ Deno.serve(async req => {
           ? { p_request_id: body.request_id }
           : { p_request_id: body.request_id, p_reason: String(body.reason || "") };
         const { data: result, error } = await userDb.rpc(rpc, args);
+        if (error) fail(error);
+        data = result;
+        break;
+      }
+      case "business.save_product": {
+        requireRole("business");
+        const record = {
+          business_id: user.id,
+          name: String(body.name || "").trim(),
+          description: String(body.description || "").trim(),
+          category: String(body.category || "").trim(),
+          price: Number(body.price),
+          active: body.active !== false
+        };
+        if (!record.name || !Number.isFinite(record.price) || record.price <= 0) throw new Error("اسم المنتج وسعر صحيح مطلوبان");
+        const query = body.id
+          ? admin.from("business_products").update(record).eq("id", body.id).eq("business_id", user.id).select("id").single()
+          : admin.from("business_products").insert(record).select("id").single();
+        const { data: result, error } = await query;
+        if (error) fail(error);
+        data = result;
+        break;
+      }
+      case "business.set_product_status": {
+        requireRole("business");
+        const { data: result, error } = await admin.from("business_products")
+          .update({ active: body.active === true }).eq("id", body.id).eq("business_id", user.id).select("id,active").single();
         if (error) fail(error);
         data = result;
         break;
