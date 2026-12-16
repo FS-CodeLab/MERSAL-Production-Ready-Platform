@@ -44,6 +44,7 @@ Deno.serve(async req=>{
    case "citizen.create_order":{
     requireRole("citizen");const {data:d,error:e}=await userDb.rpc("create_order_secure",{p_from_zone:body.from_zone,p_to_zone:body.to_zone,p_items_total:Number(body.items_total),p_delivery_address:String(body.delivery_address||""),p_notes:body.notes||null,p_coupon_code:body.coupon_code||null});if(e)throw e;data={id:d};break;
    }
+   case "citizen.route_price":{requireRole("citizen");const {data:d,error:e}=await userDb.from("delivery_prices").select("price").eq("from_zone",body.from_zone).eq("to_zone",body.to_zone).maybeSingle();if(e)throw e;data=d;break;}
    case "citizen.coupon_quote":{requireRole("citizen");const {data:d,error:e}=await userDb.rpc("coupon_quote",{p_code:String(body.code||""),p_items_total:Number(body.items_total||0),p_delivery_fee:Number(body.delivery_fee||0)});if(e)throw e;data=Array.isArray(d)?d[0]:d;break;}
    case "citizen.submit_topup":{requireRole("citizen");const {data:d,error:e}=await userDb.rpc("submit_manual_topup",{p_amount:Number(body.amount),p_method_id:body.method_id||null,p_receipt_path:String(body.receipt_path||""),p_reference:body.reference||null});if(e)throw e;data=d;break;}
    case "professional.request_withdrawal":{requireRole("captain","business");const {data:d,error:e}=await userDb.rpc("request_withdrawal",{p_amount:Number(body.amount),p_provider:String(body.provider||""),p_destination:String(body.destination||"")});if(e)throw e;data=d;break;}
