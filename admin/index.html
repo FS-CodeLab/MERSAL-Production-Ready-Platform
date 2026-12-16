@@ -17,7 +17,7 @@
 </div>
 <div class="content-grid">
 <form id="zoneForm" class="panel form-grid"><h3 class="span-2">إضافة / تعديل منطقة</h3><input id="zoneId" type="hidden"><label>اسم المنطقة<input id="zoneName" required minlength="2" placeholder="اسم المنطقة"></label><label class="check-label"><input id="zoneActive" type="checkbox" checked> المنطقة مفعّلة</label><button class="btn primary">حفظ المنطقة</button><button type="button" id="zoneReset" class="btn outline">جديد</button></form>
-<form id="priceForm" class="panel form-grid"><h3 class="span-2">تحديد سعر مسار</h3><label>من منطقة<select id="priceFrom" required></select></label><label>إلى منطقة<select id="priceTo" required></select></label><label>السعر (₪)<input id="priceValue" type="number" min="0" step="0.01" required></label><button class="btn primary">حفظ السعر</button></form>
+<form id="priceForm" class="panel form-grid"><h3 class="span-2">تحديد سعر مسار</h3><input id="priceId" type="hidden"><label>من منطقة<select id="priceFrom" required></select></label><label>إلى منطقة<select id="priceTo" required></select></label><label>السعر (₪)<input id="priceValue" type="number" min="0" step="0.01" required></label><button class="btn primary">حفظ السعر</button></form>
 </div>
 <article class="panel"><div class="panel-head"><h3>المناطق المعتمدة</h3></div><div id="zonesTable"></div></article>
 <article class="panel"><div class="panel-head"><h3>جدول أسعار الانتقال</h3></div><div id="pricesTable"></div></article>
