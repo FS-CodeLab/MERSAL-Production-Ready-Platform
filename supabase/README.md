@@ -5,7 +5,7 @@
 1. migrations/001_init.sql
 2. migrations/002_professional_onboarding_wallet.sql
 3. migrations/003_private_professional_storage.sql
-4. migrations/004_gaza_delivery_pricing.sql ثم 004_gaza_delivery_pricing.sql
+4. migrations/004_gaza_delivery_pricing.sql
 
 ## Phone Authentication
 فعّل Phone provider واضبط مزود SMS حقيقياً وقوالب OTP في Authentication > Providers. التسجيل يعتمد على رقم الهاتف بصيغة دولية E.164 مثل +970.
