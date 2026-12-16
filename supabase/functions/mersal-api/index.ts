@@ -109,7 +109,7 @@ Deno.serve(async req => {
               .eq("status", "pending").order("created_at", { ascending: true }).limit(50),
             admin.from("withdrawal_requests").select("id,user_id,amount,provider,destination,status,created_at")
               .eq("status", "pending").order("created_at", { ascending: true }).limit(50),
-            admin.from("professional_applications").select("id,user_id,application_type,full_name,phone,business_name,business_type,vehicle_type,city,work_zone,address,status,created_at")
+            admin.from("professional_applications").select("id,user_id,application_type,full_name,phone,business_name,business_type,vehicle_type,city,work_zone,address,documents,status,created_at")
               .eq("status", "pending").order("created_at", { ascending: true }).limit(50),
             admin.from("payment_methods").select("id,name,account_name,account_number,instructions,active").order("name"),
             admin.from("delivery_zones").select("id,name,active").order("name"),
