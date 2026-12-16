@@ -90,9 +90,9 @@ Deno.serve(async req => {
         }
 
         let stats = { users: 0, orders: 0 };
-        let topups: any[] = [], withdrawals: any[] = [], applications: any[] = [];
+        let topups: any[] = [], withdrawals: any[] = [], applications: any[] = [], adminPaymentMethods: any[] = [];
         if (["admin", "employee"].some(role => roleNames.includes(role))) {
-          const [usersResult, ordersResult, topupsResult, withdrawalsResult, appsResult] = await Promise.all([
+          const [usersResult, ordersResult, topupsResult, withdrawalsResult, appsResult, paymentMethodsResult] = await Promise.all([
             admin.from("profiles").select("id", { count: "exact", head: true }),
             admin.from("orders").select("id", { count: "exact", head: true }),
             admin.from("topup_requests").select("id,user_id,amount,reference,receipt_path,status,created_at")
@@ -100,17 +100,20 @@ Deno.serve(async req => {
             admin.from("withdrawal_requests").select("id,user_id,amount,provider,destination,status,created_at")
               .eq("status", "pending").order("created_at", { ascending: true }).limit(50),
             admin.from("professional_applications").select("id,user_id,application_type,full_name,phone,business_name,business_type,vehicle_type,city,work_zone,address,status,created_at")
-              .eq("status", "pending").order("created_at", { ascending: true }).limit(50)
+              .eq("status", "pending").order("created_at", { ascending: true }).limit(50),
+            admin.from("payment_methods").select("id,name,account_name,account_number,instructions,active").order("name")
           ]);
           if (usersResult.error) fail(usersResult.error);
           if (ordersResult.error) fail(ordersResult.error);
           if (topupsResult.error) fail(topupsResult.error);
           if (withdrawalsResult.error) fail(withdrawalsResult.error);
           if (appsResult.error) fail(appsResult.error);
+          if (paymentMethodsResult.error) fail(paymentMethodsResult.error);
           stats = { users: usersResult.count || 0, orders: ordersResult.count || 0 };
           topups = topupsResult.data || [];
           withdrawals = withdrawalsResult.data || [];
           applications = appsResult.data || [];
+          adminPaymentMethods = paymentMethodsResult.data || [];
         }
 
         let application: any = null, business: any = null;
@@ -130,7 +133,7 @@ Deno.serve(async req => {
         data = {
           profile, roles: roleNames, wallet, transactions, orders: orders || [],
           payment_methods: paymentMethods, professional_status: application?.status || null,
-          application, business, stats, topups, withdrawals, applications
+          application, business, stats, topups, withdrawals, applications, admin_payment_methods: adminPaymentMethods
         };
         break;
       }
@@ -195,6 +198,32 @@ Deno.serve(async req => {
           ? { p_request_id: body.request_id }
           : { p_request_id: body.request_id, p_reason: String(body.reason || "") };
         const { data: result, error } = await admin.rpc(rpc, args);
+        if (error) fail(error);
+        data = result;
+        break;
+      }
+      case "admin.upsert_payment_method": {
+        requireRole("admin", "employee");
+        const record = {
+          name: String(body.name || "").trim(),
+          account_name: String(body.account_name || "").trim(),
+          account_number: String(body.account_number || "").trim(),
+          instructions: String(body.instructions || "").trim(),
+          active: body.active !== false
+        };
+        if (!record.name || !record.account_number) throw new Error("اسم وسيلة الدفع ورقم الحساب مطلوبان");
+        const query = body.id
+          ? admin.from("payment_methods").update(record).eq("id", body.id).select("id").single()
+          : admin.from("payment_methods").insert(record).select("id").single();
+        const { data: result, error } = await query;
+        if (error) fail(error);
+        data = result;
+        break;
+      }
+      case "admin.set_payment_method_status": {
+        requireRole("admin", "employee");
+        const { data: result, error } = await admin.from("payment_methods")
+          .update({ active: body.active === true }).eq("id", body.id).select("id,active").single();
         if (error) fail(error);
         data = result;
         break;
