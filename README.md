@@ -11,8 +11,8 @@
 
 ## الإعداد
 1. أنشئ مشروع Supabase واحداً.
-2. شغّل ملفات SQL بالترتيب: `001_init.sql` ثم `002_operational_functions.sql` ثم `003_storage_and_financial_hardening.sql` ثم `004_admin_control_center.sql`.
-3. الترحيل `003` ينشئ bucket خاصاً باسم `payment-receipts` ويضيف سياسات الوصول. راجع سياسات Storage بعد التطبيق.
+2. شغّل ملفات SQL بالترتيب: `001_init.sql` ثم `002_operational_functions.sql` ثم `003_storage_and_financial_hardening.sql` ثم `004_admin_control_center.sql` ثم `005_discount_coupons.sql`.
+3. الترحيل `003` ينشئ bucket خاصاً باسم `payment-receipts` ويضيف سياسات الوصول. راجع سياسات Storage بعد التطبيق. نظام كوبونات الخصم موثق في الترحيل `005_discount_coupons.sql`، والخصم يطبق على أجرة التوصيل فقط وتبقى مستحقات الكابتن والمنشأة دون اقتطاع.
 4. ضع Project URL وanon key في `shared/config.js`. لا تضع Service Role أو مفاتيح مزود دفع في المتصفح.
 5. اضبط أسرار Edge Function من دليل `supabase/README.md` ثم انشر `mersal-api`.
 6. اختبر كل دور بحساب مستقل وسياسات RLS قبل الإطلاق.
