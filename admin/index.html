@@ -9,5 +9,23 @@
 <section data-view="orders" hidden><div class="section-head"><div><span class="eyebrow">ORDERS</span><h1>إدارة الطلبات</h1><p>الطلبات المرتبطة بحسابك وفق الصلاحيات.</p></div></div><article class="panel" id="ordersTable">جارٍ تحميل الطلبات...</article></section>
 
 
-<section data-view="admin" hidden><div class="section-head"><div><span class="eyebrow">OPERATIONS CENTER</span><h1>مركز العمليات</h1><p>مراجعة طلبات الشحن وإسناد الطلبات.</p></div></div><article class="panel"><h3>طلبات شحن قيد المراجعة</h3><div id="adminQueue"></div></article><form id="assignForm" class="panel form-grid"><h3 class="span-2">إسناد طلب إلى كابتن</h3><label>رقم الطلب<input id="assignOrder" required placeholder="UUID الطلب"></label><label>معرّف الكابتن<input id="captainId" required placeholder="UUID حساب الكابتن"></label><button class="btn primary">تأكيد الإسناد</button></form></section>
+<section data-view="admin" hidden>
+<div class="section-head"><div><span class="eyebrow">OPERATIONS CENTER</span><h1>مركز التحكم التشغيلي</h1><p>إدارة حقيقية للمناطق والتسعير وقنوات الدفع والمستحقات، مع تسجيل العمليات في سجل التدقيق.</p></div></div>
+<div class="content-grid">
+<article class="panel"><h3>طلبات شحن قيد المراجعة</h3><div id="adminQueue"></div></article>
+<form id="assignForm" class="panel form-grid"><h3 class="span-2">إسناد طلب إلى كابتن</h3><label>رقم الطلب<input id="assignOrder" required placeholder="UUID الطلب"></label><label>معرّف الكابتن<input id="captainId" required placeholder="UUID حساب الكابتن"></label><button class="btn primary">تأكيد الإسناد</button></form>
+</div>
+<div class="content-grid">
+<form id="zoneForm" class="panel form-grid"><h3 class="span-2">إضافة / تعديل منطقة</h3><input id="zoneId" type="hidden"><label>اسم المنطقة<input id="zoneName" required minlength="2" placeholder="اسم المنطقة"></label><label class="check-label"><input id="zoneActive" type="checkbox" checked> المنطقة مفعّلة</label><button class="btn primary">حفظ المنطقة</button><button type="button" id="zoneReset" class="btn outline">جديد</button></form>
+<form id="priceForm" class="panel form-grid"><h3 class="span-2">تحديد سعر مسار</h3><label>من منطقة<select id="priceFrom" required></select></label><label>إلى منطقة<select id="priceTo" required></select></label><label>السعر (₪)<input id="priceValue" type="number" min="0" step="0.01" required></label><button class="btn primary">حفظ السعر</button></form>
+</div>
+<article class="panel"><div class="panel-head"><h3>المناطق المعتمدة</h3></div><div id="zonesTable"></div></article>
+<article class="panel"><div class="panel-head"><h3>جدول أسعار الانتقال</h3></div><div id="pricesTable"></div></article>
+<div class="content-grid">
+<form id="methodForm" class="panel form-grid"><h3 class="span-2">قناة دفع جديدة / تعديل</h3><input id="methodId" type="hidden"><label>اسم الوسيلة<input id="methodName" required placeholder="PalPay / حوال باي"></label><label>اسم صاحب الحساب<input id="methodAccountName"></label><label>رقم الحساب / المحفظة<input id="methodAccountNumber" required></label><label>تعليمات التحويل<input id="methodInstructions"></label><label class="check-label"><input id="methodActive" type="checkbox" checked> مفعّلة للمواطنين</label><button class="btn primary">حفظ وسيلة الدفع</button><button type="button" id="methodReset" class="btn outline">جديد</button></form>
+<article class="panel"><h3>حسابات الدفع المنشورة</h3><div id="methodsTable"></div></article>
+</div>
+<article class="panel"><h3>مراجعة طلبات سحب المستحقات</h3><p class="muted">عند الرفض يُعاد المبلغ المحجوز إلى محفظة صاحبه تلقائياً عبر معاملة عكسية موثقة. اعتماد «مدفوع» يسجل مرجع التحويل فقط ولا ينفذ تحويلًا خارجياً.</p><div id="withdrawalsTable"></div></article>
+<article class="panel"><h3>دليل الحسابات</h3><div id="usersTable"></div></article>
+</section>
 </main></section><script src="../shared/app.js"></script></body></html>
