@@ -81,6 +81,7 @@ Deno.serve(async req => {
         if (ordersError) fail(ordersError);
 
         let paymentMethods: any[] = [];
+        let zones: any[] = [], deliveryPrices: any[] = [];
         if (primaryRole === "citizen") {
           const { data: methods, error: methodsError } = await admin.from("payment_methods")
             .select("id,name,account_name,account_number,instructions")
@@ -88,11 +89,20 @@ Deno.serve(async req => {
           if (methodsError) fail(methodsError);
           paymentMethods = methods || [];
         }
+        const isAdmin = ["admin", "employee"].some(role => roleNames.includes(role));
+        const [zonesResult, pricesResult] = await Promise.all([
+          admin.from("delivery_zones").select("id,name,active").eq("active", true).order("name"),
+          admin.from("delivery_prices").select("id,from_zone,to_zone,price,included_km,extra_km_rate,minimum_fee,active").eq("active", true)
+        ]);
+        if (zonesResult.error) fail(zonesResult.error);
+        if (pricesResult.error) fail(pricesResult.error);
+        zones = zonesResult.data || [];
+        deliveryPrices = pricesResult.data || [];
 
         let stats = { users: 0, orders: 0 };
         let topups: any[] = [], withdrawals: any[] = [], applications: any[] = [], adminPaymentMethods: any[] = [];
         if (["admin", "employee"].some(role => roleNames.includes(role))) {
-          const [usersResult, ordersResult, topupsResult, withdrawalsResult, appsResult, paymentMethodsResult] = await Promise.all([
+          const [usersResult, ordersResult, topupsResult, withdrawalsResult, appsResult, paymentMethodsResult, allZonesResult, allPricesResult] = await Promise.all([
             admin.from("profiles").select("id", { count: "exact", head: true }),
             admin.from("orders").select("id", { count: "exact", head: true }),
             admin.from("topup_requests").select("id,user_id,amount,reference,receipt_path,status,created_at")
@@ -101,7 +111,9 @@ Deno.serve(async req => {
               .eq("status", "pending").order("created_at", { ascending: true }).limit(50),
             admin.from("professional_applications").select("id,user_id,application_type,full_name,phone,business_name,business_type,vehicle_type,city,work_zone,address,status,created_at")
               .eq("status", "pending").order("created_at", { ascending: true }).limit(50),
-            admin.from("payment_methods").select("id,name,account_name,account_number,instructions,active").order("name")
+            admin.from("payment_methods").select("id,name,account_name,account_number,instructions,active").order("name"),
+            admin.from("delivery_zones").select("id,name,active").order("name"),
+            admin.from("delivery_prices").select("id,from_zone,to_zone,price,included_km,extra_km_rate,minimum_fee,active").order("from_zone")
           ]);
           if (usersResult.error) fail(usersResult.error);
           if (ordersResult.error) fail(ordersResult.error);
@@ -109,11 +121,15 @@ Deno.serve(async req => {
           if (withdrawalsResult.error) fail(withdrawalsResult.error);
           if (appsResult.error) fail(appsResult.error);
           if (paymentMethodsResult.error) fail(paymentMethodsResult.error);
+          if (allZonesResult.error) fail(allZonesResult.error);
+          if (allPricesResult.error) fail(allPricesResult.error);
           stats = { users: usersResult.count || 0, orders: ordersResult.count || 0 };
           topups = topupsResult.data || [];
           withdrawals = withdrawalsResult.data || [];
           applications = appsResult.data || [];
           adminPaymentMethods = paymentMethodsResult.data || [];
+          zones = allZonesResult.data || [];
+          deliveryPrices = allPricesResult.data || [];
         }
 
         let application: any = null, business: any = null;
@@ -133,7 +149,7 @@ Deno.serve(async req => {
         data = {
           profile, roles: roleNames, wallet, transactions, orders: orders || [],
           payment_methods: paymentMethods, professional_status: application?.status || null,
-          application, business, stats, topups, withdrawals, applications, admin_payment_methods: adminPaymentMethods
+          application, business, stats, topups, withdrawals, applications, admin_payment_methods: adminPaymentMethods, zones, delivery_prices: deliveryPrices
         };
         break;
       }
@@ -198,6 +214,47 @@ Deno.serve(async req => {
           ? { p_request_id: body.request_id }
           : { p_request_id: body.request_id, p_reason: String(body.reason || "") };
         const { data: result, error } = await admin.rpc(rpc, args);
+        if (error) fail(error);
+        data = result;
+        break;
+      }
+      case "admin.upsert_delivery_zone": {
+        requireRole("admin", "employee");
+        const name = String(body.name || "").trim();
+        if (!name) throw new Error("اسم المنطقة مطلوب");
+        const { data: result, error } = await admin.from("delivery_zones")
+          .upsert({ name, active: body.active !== false }, { onConflict: "name" })
+          .select("id,name,active").single();
+        if (error) fail(error);
+        data = result;
+        break;
+      }
+      case "admin.set_delivery_zone_status": {
+        requireRole("admin", "employee");
+        const { data: result, error } = await admin.from("delivery_zones")
+          .update({ active: body.active === true }).eq("id", body.id).select("id,active").single();
+        if (error) fail(error);
+        data = result;
+        break;
+      }
+      case "admin.upsert_delivery_price": {
+        requireRole("admin", "employee");
+        const price = Number(body.price), minimum_fee = Number(body.minimum_fee ?? 7);
+        const included_km = Number(body.included_km ?? 5), extra_km_rate = Number(body.extra_km_rate ?? 1.5);
+        if (!body.from_zone || !body.to_zone || !Number.isFinite(price) || price < minimum_fee || minimum_fee < 0 || included_km < 0 || extra_km_rate < 0) {
+          throw new Error("تحقق من المناطق والسعر والحد الأدنى وقيم المسافة");
+        }
+        const { data: result, error } = await admin.from("delivery_prices")
+          .upsert({ from_zone: body.from_zone, to_zone: body.to_zone, price, minimum_fee, included_km, extra_km_rate, active: body.active === true }, { onConflict: "from_zone,to_zone" })
+          .select("id,from_zone,to_zone,price,minimum_fee,included_km,extra_km_rate,active").single();
+        if (error) fail(error);
+        data = result;
+        break;
+      }
+      case "admin.set_delivery_price_status": {
+        requireRole("admin", "employee");
+        const { data: result, error } = await admin.from("delivery_prices")
+          .update({ active: body.active === true }).eq("id", body.id).select("id,active").single();
         if (error) fail(error);
         data = result;
         break;
