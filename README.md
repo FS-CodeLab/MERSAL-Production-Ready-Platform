@@ -13,7 +13,7 @@
 
 ## إعداد Supabase
 1. أنشئ مشروع Supabase جديداً.
-2. شغّل ملفات SQL بالترتيب: 001_init.sql ثم 002_professional_onboarding_wallet.sql ثم 003_private_professional_storage.sql ثم 004_gaza_delivery_pricing.sql ثم 005_admin_rpc_permissions.sql.
+2. شغّل ملفات SQL بالترتيب: 001_init.sql ثم 002_professional_onboarding_wallet.sql ثم 003_private_professional_storage.sql ثم 004_gaza_delivery_pricing.sql ثم 005_admin_rpc_permissions.sql ثم 006_business_catalog.sql.
 3. فعّل Phone Auth واضبط مزود SMS وقوالب OTP في Supabase.
 4. ضع Project URL وanon/public key في shared/config.js. لا تضع Service Role Key في الواجهة.
 5. اضبط أسرار Edge Function كما في supabase/README.md ثم انشر mersal-api.
@@ -26,6 +26,7 @@
 - طلبات انضمام الكابتن والمنشأة وحفظ مستنداتها في Storage خاص.
 - مراجعة إدارية وقبول/رفض طلبات الانضمام.
 - لوحات تعرض طلبات ومحافظ وحركات فعلية من قاعدة البيانات.
+- إدارة كتالوج منتجات المنشآت وعرض المنتجات النشطة للمواطنين.
 - طلب شحن يدوي ومراجعة الشحن من الإدارة.
 - تحويلات داخلية عبر رقم الجوال.
 - طلبات سحب مع حجز الرصيد ثم اعتماد الدفع أو رفضه وإعادة المبلغ.
