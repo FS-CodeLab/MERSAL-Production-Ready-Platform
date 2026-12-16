@@ -213,7 +213,7 @@ Deno.serve(async req => {
         const args = approved
           ? { p_request_id: body.request_id }
           : { p_request_id: body.request_id, p_reason: String(body.reason || "") };
-        const { data: result, error } = await admin.rpc(rpc, args);
+        const { data: result, error } = await userDb.rpc(rpc, args);
         if (error) fail(error);
         data = result;
         break;
@@ -287,7 +287,7 @@ Deno.serve(async req => {
       }
       case "admin.review_application": {
         requireRole("admin", "employee");
-        const { data: result, error } = await admin.rpc("admin_review_professional_application", {
+        const { data: result, error } = await userDb.rpc("admin_review_professional_application", {
           p_application_id: body.application_id, p_approved: body.approved === true,
           p_reason: String(body.reason || "")
         });
@@ -297,7 +297,7 @@ Deno.serve(async req => {
       }
       case "admin.review_withdrawal": {
         requireRole("admin", "employee");
-        const { data: result, error } = await admin.rpc("admin_review_withdrawal", {
+        const { data: result, error } = await userDb.rpc("admin_review_withdrawal", {
           p_request_id: body.request_id, p_paid: body.paid === true,
           p_provider_reference: body.provider_reference || null, p_reason: body.reason || null
         });
