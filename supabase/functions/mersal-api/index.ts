@@ -84,7 +84,7 @@ Deno.serve(async req => {
         let paymentMethods: any[] = [];
         let zones: any[] = [], deliveryPrices: any[] = [];
         if (primaryRole === "citizen") {
-          const { data: p, error: productError } = await admin.from("business_products").select("id,business_id,name,description,category,price,image_path").eq("active", true).order("created_at", { ascending: false }).limit(100);
+          const { data: p, error: productError } = await admin.from("business_products").select("id,business_id,name,description,category,price,image_path,business_profiles(business_name)").eq("active", true).order("created_at", { ascending: false }).limit(100);
           if (productError) fail(productError);
           products = p || [];
           const { data: methods, error: methodsError } = await admin.from("payment_methods")
