@@ -1,6 +1,8 @@
-// قيم عامة فقط — يمنع وضع service_role أو مفاتيح مزود الدفع هنا.
+// إعدادات الاتصال العامة بمنصة مِرسال.
+// يُسمح بوضع Project URL وPublishable Key هنا فقط.
+// ممنوع تماماً وضع service_role أو مفاتيح سرية لمزودي الدفع في ملفات الواجهة.
 window.MERSAL_CONFIG = {
-  SUPABASE_URL: "https://YOUR_PROJECT_REF.supabase.co",
-  SUPABASE_ANON_KEY: "YOUR_SUPABASE_ANON_KEY",
-  API_URL: "https://YOUR_PROJECT_REF.supabase.co/functions/v1/mersal-api"
+  SUPABASE_URL: "https://vkxojuzugwhinyboylls.supabase.co",
+  SUPABASE_ANON_KEY: "sb_publishable_dZHYV-jtNvFQaM7NUMjwPA_hyBQOxLH",
+  API_URL: "https://vkxojuzugwhinyboylls.supabase.co/functions/v1/mersal-api"
 };
