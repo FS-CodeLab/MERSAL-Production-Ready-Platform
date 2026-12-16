@@ -12,6 +12,18 @@ const url = Deno.env.get("SUPABASE_URL")!;
 const anon = Deno.env.get("SUPABASE_ANON_KEY")!;
 const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const admin = createClient(url, service, { auth: { persistSession: false } });
+
+async function encryptProviderSecret(secret: string): Promise<string> {
+  const master = Deno.env.get("MERSAL_PROVIDER_ENCRYPTION_KEY");
+  if (!master || master.length < 32) throw new Error("يجب ضبط سر التشفير MERSAL_PROVIDER_ENCRYPTION_KEY بطول 32 حرفاً على الأقل");
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(master));
+  const key = await crypto.subtle.importKey("raw", digest, { name: "AES-GCM" }, false, ["encrypt"]);
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const encrypted = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, new TextEncoder().encode(secret));
+  const toB64 = (v: Uint8Array) => btoa(String.fromCharCode(...v));
+  return "v1." + toB64(iv) + "." + toB64(new Uint8Array(encrypted));
+}
+
 const fail = (e: any): never => { throw new Error(e?.message || "تعذر تنفيذ العملية"); };
 
 Deno.serve(async req => {
@@ -291,6 +303,76 @@ Deno.serve(async req => {
           .update({ active: body.active === true }).eq("id", body.id).select("id,active").single();
         if (error) fail(error);
         data = result;
+        break;
+      }
+
+      case "admin.list_payment_providers": {
+        requireRole("admin");
+        const { data: rows, error } = await admin.from("payment_provider_configs")
+          .select("id,provider_code,display_name,mode,endpoint_url,merchant_id,public_key,enabled,adapter_status,last_test_at,last_test_status,updated_at")
+          .order("provider_code");
+        if (error) fail(error);
+        const { data: secrets, error: secretError } = await admin.from("payment_provider_configs")
+          .select("provider_code,encrypted_secret");
+        if (secretError) fail(secretError);
+        const configured = new Set((secrets || []).filter((x: any) => !!x.encrypted_secret).map((x: any) => x.provider_code));
+        data = (rows || []).map((x: any) => ({ ...x, secret_configured: configured.has(x.provider_code) }));
+        break;
+      }
+      case "admin.save_payment_provider": {
+        requireRole("admin");
+        const code = String(body.provider_code || "");
+        const names: Record<string,string> = { palpay:"PalPay", jawwal_pay:"Jawwal Pay", hawal_pay:"حول باي", other:"مزود آخر" };
+        if (!names[code]) throw new Error("مزود الدفع غير معروف");
+        const endpoint = String(body.endpoint_url || "").trim();
+        if (endpoint && !endpoint.startsWith("https://")) throw new Error("عنوان واجهة المزود يجب أن يبدأ بـ https://");
+        const secret = String(body.api_secret || "");
+        let encrypted_secret: string | undefined;
+        if (secret) encrypted_secret = await encryptProviderSecret(secret);
+        const current = await admin.from("payment_provider_configs").select("encrypted_secret,adapter_status").eq("provider_code", code).maybeSingle();
+        if (current.error) fail(current.error);
+        const record: any = {
+          provider_code: code, display_name: names[code],
+          mode: body.mode === "production" ? "production" : "sandbox",
+          endpoint_url: endpoint || null,
+          merchant_id: String(body.merchant_id || "").trim() || null,
+          public_key: String(body.public_key || "").trim() || null,
+          adapter_status: current.data?.adapter_status || "awaiting_official_adapter",
+          enabled: false,
+          updated_at: new Date().toISOString()
+        };
+        if (encrypted_secret) record.encrypted_secret = encrypted_secret;
+        const { data: saved, error } = await admin.from("payment_provider_configs")
+          .upsert(record, { onConflict: "provider_code" })
+          .select("id,provider_code,display_name,mode,endpoint_url,merchant_id,public_key,enabled,adapter_status,updated_at")
+          .single();
+        if (error) fail(error);
+        data = { ...saved, secret_configured: !!(encrypted_secret || current.data?.encrypted_secret) };
+        break;
+      }
+      case "admin.preflight_payment_provider": {
+        requireRole("admin");
+        const code = String(body.provider_code || "");
+        const { data: row, error } = await admin.from("payment_provider_configs")
+          .select("provider_code,endpoint_url,merchant_id,public_key,encrypted_secret,adapter_status,mode")
+          .eq("provider_code", code).maybeSingle();
+        if (error) fail(error);
+        if (!row) throw new Error("احفظ إعدادات المزود أولاً");
+        const missing = [];
+        if (!row.endpoint_url) missing.push("عنوان API الرسمي");
+        if (!row.merchant_id) missing.push("معرّف التاجر");
+        if (!row.public_key) missing.push("المفتاح العام");
+        if (!row.encrypted_secret) missing.push("المفتاح السري");
+        if (missing.length) throw new Error("الإعداد غير مكتمل: " + missing.join("، "));
+        if (row.adapter_status !== "ready") {
+          await admin.from("payment_provider_configs").update({
+            last_test_at: new Date().toISOString(),
+            last_test_status: "pending_official_adapter"
+          }).eq("provider_code", code);
+          data = { status: "pending_official_adapter", message: "تم التحقق من اكتمال الحقول وتخزين السر مشفراً. لم يتم إرسال طلب حقيقي للمزود؛ يلزم اعتماد وثائق API الرسمية وبناء موائم المزود." };
+          break;
+        }
+        data = { status: "adapter_ready", message: "الموائم الرسمي مفعّل. نفّذ اختبار الاتصال الخاص بالمزود." };
         break;
       }
       case "admin.upsert_payment_method": {
