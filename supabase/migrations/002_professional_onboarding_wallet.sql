@@ -128,12 +128,15 @@ declare sw public.wallets; rw public.wallets; rid uuid; v_id uuid; v_phone text;
 begin
  if auth.uid() is null or p_amount is null or p_amount<=0 then raise exception 'invalid transfer'; end if;
  select phone into v_phone from public.profiles where id=auth.uid();
- select * into sw from public.wallets where owner_id=auth.uid() and wallet_type in ('citizen','captain','business') limit 1 for update;
+ select * into sw from public.wallets where owner_id=auth.uid() and wallet_type in ('citizen','captain','business') limit 1;
  if not found then raise exception 'sender wallet not found'; end if;
+ if (select count(*) from public.profiles where phone=trim(p_recipient_phone) and id<>auth.uid())<>1 then raise exception 'رقم المستلم غير موجود أو غير فريد'; end if;
  select id into rid from public.profiles where phone=trim(p_recipient_phone) and id<>auth.uid();
- if rid is null then raise exception 'المستلم غير موجود'; end if;
- select * into rw from public.wallets where owner_id=rid and wallet_type in ('citizen','captain','business') limit 1 for update;
+ select * into rw from public.wallets where owner_id=rid and wallet_type in ('citizen','captain','business') limit 1;
  if not found then raise exception 'recipient wallet not found'; end if;
+ perform 1 from public.wallets where id in (sw.id,rw.id) order by id for update;
+ select * into sw from public.wallets where id=sw.id;
+ select * into rw from public.wallets where id=rw.id;
  if sw.currency<>rw.currency then raise exception 'currency mismatch'; end if;
  if sw.balance<p_amount then raise exception 'insufficient funds'; end if;
  update public.wallets set balance=balance-p_amount where id=sw.id;
@@ -141,7 +144,7 @@ begin
  insert into public.wallet_transfers(sender_wallet_id,recipient_wallet_id,sender_user_id,recipient_user_id,amount,currency,note)
  values(sw.id,rw.id,auth.uid(),rid,p_amount,sw.currency,nullif(trim(p_note),'')) returning id into v_id;
  insert into public.wallet_transactions(wallet_id,amount,direction,kind,reference_id,description)
- values(sw.id,p_amount,'debit','internal_transfer',v_id,'تحويل إلى رقم '..trim(p_recipient_phone)),
+ values(sw.id,p_amount,'debit','internal_transfer',v_id,'تحويل إلى رقم '||trim(p_recipient_phone)),
        (rw.id,p_amount,'credit','internal_transfer',v_id,'تحويل وارد');
  insert into public.audit_logs(user_id,action,details) values(auth.uid(),'wallet_internal_transfer',jsonb_build_object('transfer_id',v_id,'recipient_id',rid,'amount',p_amount));
  return v_id;
