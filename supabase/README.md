@@ -7,6 +7,7 @@
 3. migrations/003_private_professional_storage.sql
 4. migrations/004_gaza_delivery_pricing.sql
 5. migrations/005_admin_rpc_permissions.sql
+6. migrations/006_business_catalog.sql
 
 ## Phone Authentication
 فعّل Phone provider واضبط مزود SMS حقيقياً وقوالب OTP في Authentication > Providers. التسجيل يعتمد على رقم الهاتف بصيغة دولية E.164 مثل +970.
