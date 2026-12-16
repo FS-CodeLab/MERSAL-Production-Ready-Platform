@@ -7,7 +7,7 @@ Deno.serve(async req=>{
  if(req.method==="OPTIONS")return new Response("ok",{headers:cors});
  if(req.method!=="POST")return out({error:"Method not allowed"},405);
  try{
-  const token=req.headers.get("Authorization")?.replace(/^Bearer\\s+/i,"");if(!token)throw Error("يلزم تسجيل الدخول");
+  const token=req.headers.get("Authorization")?.replace(/^Bearer\s+/i,"");if(!token)throw Error("يلزم تسجيل الدخول");
   const userDb=createClient(url,anon,{global:{headers:{Authorization:"Bearer "+token}},auth:{persistSession:false}});
   const {data:{user},error}=await userDb.auth.getUser(token);if(error||!user)throw Error("جلسة غير صالحة");
   const {data:roles,error:re}=await admin.from("user_roles").select("role").eq("user_id",user.id);if(re)throw re;
