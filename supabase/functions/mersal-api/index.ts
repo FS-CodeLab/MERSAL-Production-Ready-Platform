@@ -282,7 +282,11 @@ Deno.serve(async req => {
         if(changedOrder){
           const recipients=[...new Set([changedOrder.citizen_id,changedOrder.captain_id,changedOrder.business_id].filter((x:any)=>typeof x==="string"))] as string[];
           const statusLabel=String(body.status||"تم تحديث الطلب");
-          await Promise.all(recipients.map(id=>sendUserPush(id,"تحديث طلب مِرسال","تم تحديث حالة الطلب: "+statusLabel,"/orders")));
+          await Promise.all(recipients.map(async id=>{
+            const {data:recipientRoles}=await admin.from("user_roles").select("role").eq("user_id",id);
+            const portalPath=(recipientRoles||[]).some((x:any)=>x.role==="citizen")?"/customer/orders":"/portal/orders";
+            await sendUserPush(id,"تحديث طلب مِرسال","تم تحديث حالة الطلب: "+statusLabel,portalPath);
+          }));
         }
         data = result;
         break;
@@ -365,7 +369,11 @@ Deno.serve(async req => {
         });
         if (error) fail(error);
         const {data:transferRow}=await admin.from("wallet_transfers").select("recipient_user_id").eq("id",result).maybeSingle();
-        if(transferRow?.recipient_user_id)await sendUserPush(transferRow.recipient_user_id,"تحويل وارد إلى محفظتك","تم استلام تحويل داخلي جديد في محفظتك.","/wallet");
+        if(transferRow?.recipient_user_id){
+          const {data:recipientRoles}=await admin.from("user_roles").select("role").eq("user_id",transferRow.recipient_user_id);
+          const recipientPath=(recipientRoles||[]).some((x:any)=>x.role==="citizen")?"/customer/wallet":"/portal/wallet";
+          await sendUserPush(transferRow.recipient_user_id,"تحويل وارد إلى محفظتك","تم استلام تحويل داخلي جديد في محفظتك.",recipientPath);
+        }
         data = result;
         break;
       }
@@ -404,7 +412,7 @@ Deno.serve(async req => {
         const { data: result, error } = await userDb.rpc(rpc, args);
         if (error) fail(error);
         const {data:topup}=await admin.from("topup_requests").select("user_id").eq("id",body.request_id).maybeSingle();
-        if(topup?.user_id)await sendUserPush(topup.user_id,"تحديث طلب شحن المحفظة",approved?"تم اعتماد طلب شحن محفظتك.":"تم رفض طلب شحن المحفظة. راجع التفاصيل من حسابك.","/wallet");
+        if(topup?.user_id)await sendUserPush(topup.user_id,"تحديث طلب شحن المحفظة",approved?"تم اعتماد طلب شحن محفظتك.":"تم رفض طلب شحن المحفظة. راجع التفاصيل من حسابك.","/customer/wallet");
         data = result;
         break;
       }
@@ -705,7 +713,7 @@ Deno.serve(async req => {
         });
         if (error) fail(error);
         const {data:withdrawal}=await admin.from("withdrawal_requests").select("user_id").eq("id",body.request_id).maybeSingle();
-        if(withdrawal?.user_id)await sendUserPush(withdrawal.user_id,"تحديث طلب السحب",body.paid===true?"تم اعتماد صرف طلب السحب.":"تم تحديث طلب السحب الخاص بك.","/wallet");
+        if(withdrawal?.user_id)await sendUserPush(withdrawal.user_id,"تحديث طلب السحب",body.paid===true?"تم اعتماد صرف طلب السحب.":"تم تحديث طلب السحب الخاص بك.","/portal/wallet");
         data = result;
         break;
       }
