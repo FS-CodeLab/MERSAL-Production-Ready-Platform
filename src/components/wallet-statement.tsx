@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 
@@ -37,8 +37,10 @@ export function WalletStatementButton({walletId,userId,walletType,label="إصد�
   walletId?:string;userId?:string;walletType?:string;label?:string;
 }) {
   const [statement,setStatement]=useState<StatementData|null>(null);
+  const printRef=useRef<HTMLElement|null>(null);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
+  function printOnly(){document.querySelectorAll(".statement-print-root").forEach(node=>node.classList.remove("statement-print-active"));printRef.current?.classList.add("statement-print-active");window.print();}
   async function load() {
     setBusy(true);setError("");setStatement(null);
     try {
@@ -71,8 +73,8 @@ export function WalletStatementButton({walletId,userId,walletType,label="إصد�
     <button type="button" className="statement-open-btn" onClick={load} disabled={busy}>{busy?"جارٍ تجهيز الكشف...":label}</button>
     {error&&<p className="form-error" role="alert">{error}</p>}
     {statement&&summary&&<>
-      <div className="statement-actions"><span className="muted">{statement.total_transactions.toLocaleString("ar-PS")} حركة مسجلة</span><button type="button" className="btn btn-primary" onClick={()=>window.print()}>طباعة / حفظ PDF</button></div>
-      <section className="statement-print-root" dir="rtl" lang="ar">
+      <div className="statement-actions"><span className="muted">{statement.total_transactions.toLocaleString("ar-PS")} حركة مسجلة</span><button type="button" className="btn btn-primary" onClick={printOnly}>طباعة / حفظ PDF</button></div>
+      <section ref={printRef} className="statement-print-root" dir="rtl" lang="ar">
         <header className="statement-brand">
           <Image src="/icons/mersal.svg" alt="شعار مِرسال" width={58} height={58} unoptimized/>
           <div><h1>{statement.brand.name}</h1><p>{statement.brand.slogan}</p></div>
@@ -119,8 +121,10 @@ type TreasuryData = {
 
 export function TreasuryStatementButton() {
   const [data,setData]=useState<TreasuryData|null>(null);
+  const printRef=useRef<HTMLElement|null>(null);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
+  function printOnly(){document.querySelectorAll(".statement-print-root").forEach(node=>node.classList.remove("statement-print-active"));printRef.current?.classList.add("statement-print-active");window.print();}
   async function load() {
     setBusy(true);setError("");setData(null);
     try {
@@ -147,8 +151,8 @@ export function TreasuryStatementButton() {
     <button type="button" className="statement-open-btn" onClick={load} disabled={busy}>{busy?"جارٍ تجهيز الكشف...":"كشف حساب خزينة مِرسال"}</button>
     {error&&<p className="form-error" role="alert">{error}</p>}
     {data&&summary&&<>
-      <div className="statement-actions"><span className="muted">{data.total_transactions.toLocaleString("ar-PS")} حركة مسجلة في الخزينة</span><button type="button" className="btn btn-primary" onClick={()=>window.print()}>طباعة / حفظ PDF</button></div>
-      <section className="statement-print-root" dir="rtl" lang="ar">
+      <div className="statement-actions"><span className="muted">{data.total_transactions.toLocaleString("ar-PS")} حركة مسجلة في الخزينة</span><button type="button" className="btn btn-primary" onClick={printOnly}>طباعة / حفظ PDF</button></div>
+      <section ref={printRef} className="statement-print-root" dir="rtl" lang="ar">
         <header className="statement-brand"><Image src="/icons/mersal.svg" alt="شعار مِرسال" width={58} height={58} unoptimized/><div><h1>{data.brand.name}</h1><p>{data.brand.slogan}</p></div><div className="statement-stamp">كشف خزينة رسمي</div></header>
         <div className="statement-title"><h2>كشف حساب خزينة الشركة</h2><span>رقم الحساب: {data.account.account_code}</span></div>
         <div className="statement-meta"><div><small>اسم الحساب</small><b>{data.account.account_name}</b></div><div><small>العملة</small><b>{data.account.currency}</b></div><div><small>عدد الحركات</small><b>{data.total_transactions.toLocaleString("ar-PS")}</b></div><div><small>تاريخ الإصدار</small><b>{date(data.generated_at)}</b></div></div>
