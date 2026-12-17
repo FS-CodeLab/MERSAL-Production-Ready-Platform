@@ -58,3 +58,14 @@ Use separate test accounts for customer, captain, business, employee, and admin:
 
 ## 7. Launch gate
 The current branch includes the portal foundation, account controls, payout switch, wallet reversal, markup settings, customer price preview, and Arabic wallet statement export. It is **not yet certified for live commercial checkout**. Before accepting real orders, complete the server-side order creation transaction, multi-store order grouping, delivery dispatch, double-entry accounting and settlement, provider-specific adapters/webhooks, and end-to-end tests. Keep online payments disabled until a real provider adapter is approved and tested.
+
+## PWA push notifications and location permissions
+
+1. Generate VAPID keys locally with `npx web-push generate-vapid-keys`.
+2. Set `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, and the server-only `SUPABASE_SERVICE_ROLE_KEY` in Vercel. Never expose the private VAPID key or service-role key to browser code.
+3. Apply additive migration `010_pwa_push_location.sql` only after reviewing the live read-only audit and confirming a backup.
+4. Deploy the new app over HTTPS. Users must install/open the PWA, sign in, and explicitly enable notifications on each device. Browser/OS notification settings and battery restrictions can affect delivery.
+5. Authenticated admins can deliver a test/targeted push through `POST /api/push/send` with `user_id`, `title`, `body`, and an internal relative `url`. The route removes expired subscriptions (HTTP 404/410).
+6. Order/payment event hooks must call the push delivery service when the transactional checkout/order workflow is completed; this is not a substitute for wiring and testing each business event.
+
+Location sharing is opt-in. The address module requests geolocation only after the user taps the button, stores the latest point with a 24-hour expiry, and allows immediate revocation. A PWA cannot guarantee continuous background GPS tracking after the app is closed; use a native app if continuous background tracking is a hard requirement.
