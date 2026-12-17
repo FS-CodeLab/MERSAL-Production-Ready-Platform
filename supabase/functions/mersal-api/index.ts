@@ -268,7 +268,7 @@ Deno.serve(async req => {
           business = b;
         }
         data = {
-          profile, roles: roleNames, wallet, transactions, orders: orders || [],
+          profile, roles: roleNames, employee_permissions:[...employeePermissions], wallet, transactions, orders: orders || [],
           payment_methods: paymentMethods, professional_status: application?.status || null,
           application, business, products, stats, topups, withdrawals, applications, admin_payment_methods: adminPaymentMethods, zones, delivery_prices: deliveryPrices, operational_settings: operationalSettings, businesses, users
         };
