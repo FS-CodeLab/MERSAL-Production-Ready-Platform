@@ -20,7 +20,7 @@ export function PortalShell({kind,session,children}:{kind:"customer"|"portal"|"a
  const base=kind==="customer"?"/customer":kind==="portal"?"/portal":"/admin";
  return <div className="app-shell" dir="rtl">
   <aside className="sidebar">
-   <Link className="brand" href={base}><span className="brand-mark">م</span><span><b>مِرسال</b><small>للنقليات والخدمات اللوجستية</small></span></Link>
+   <Link className="brand" href={base}><img className="brand-logo-small" src="https://i.postimg.cc/ZYH8CRgX/Gemini-Generated-Image-8f89947a9bcbd28f-(1).jpg" alt="شعار مِرسال"/><span><b>مِرسال</b><small>للنقليات والخدمات اللوجستية</small></span></Link>
    <div className="side-caption">{title}</div>
    <nav>{nav.map(item=>{const Icon=item.icon;return <Link key={item.href} href={item.href?base+"/"+item.href:base} className="nav-link"><Icon size={18}/><span>{item.label}</span></Link>})}</nav>
    <div className="sidebar-bottom"><span className="status-dot"/> متصل بالخدمات <small>الإصدار 1.0</small></div>
