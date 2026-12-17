@@ -545,3 +545,10 @@ using(exists(select 1 from public.business_products p where p.id=product_id and 
 with check(exists(select 1 from public.business_products p where p.id=product_id and p.business_id=(select auth.uid())) or (select public.is_admin()));
 create policy product_images_owner_delete on public.product_images for delete to authenticated
 using(exists(select 1 from public.business_products p where p.id=product_id and p.business_id=(select auth.uid())) or (select public.is_admin()));
+
+
+revoke select on public.payment_provider_configs from authenticated;
+grant select (
+ id,provider_code,display_name,mode,endpoint_url,merchant_id,public_key,
+ enabled,adapter_status,last_test_at,last_test_status,created_at,updated_at
+) on public.payment_provider_configs to authenticated;
