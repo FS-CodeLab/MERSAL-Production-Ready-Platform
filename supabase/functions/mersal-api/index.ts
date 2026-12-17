@@ -248,6 +248,65 @@ Deno.serve(async req => {
         data = result;
         break;
       }
+      case "job.submit_application": {
+        requireRole("citizen");
+        const p = body.payload || {};
+        const allowedJobs = ["captain","marketer","content_creator","support_agent","field_coordinator"];
+        const jobCode = String(p.job_code || "");
+        const fullName = String(p.full_name || "").trim().slice(0,120);
+        const phone = String(p.phone || "").trim().slice(0,30);
+        const country = String(p.country || "").trim().slice(0,80);
+        const city = String(p.city || "").trim().slice(0,100);
+        if (!allowedJobs.includes(jobCode)) throw new Error("الوظيفة المختارة غير متاحة");
+        if (fullName.length < 2 || phone.length < 6 || country.length < 2 || city.length < 2) throw new Error("أكمل الاسم ورقم الهاتف والدولة والمدينة");
+        if (p.requirements_confirmed !== true) throw new Error("يجب تأكيد قراءة متطلبات الوظيفة");
+        const portfolio = String(p.portfolio_url || "").trim();
+        if (portfolio && !/^https:\/\//i.test(portfolio)) throw new Error("رابط الأعمال يجب أن يبدأ بـ https://");
+        const titles:Record<string,string> = {captain:"كابتن توصيل",marketer:"مسوّق",content_creator:"مقدّم/ة محتوى",support_agent:"موظف دعم العملاء",field_coordinator:"منسق ميداني"};
+        const record = {
+          user_id:user.id, job_code:jobCode, job_title:titles[jobCode], full_name:fullName, phone,
+          email:String(p.email || user.email || "").trim().slice(0,254) || null,
+          country, city, work_area:String(p.work_area || "").trim().slice(0,100) || null,
+          address:String(p.address || "").trim().slice(0,240) || null,
+          skills:String(p.skills || "").trim().slice(0,2000) || null,
+          experience:String(p.experience || "").trim().slice(0,3000) || null,
+          availability:String(p.availability || "").trim().slice(0,300) || null,
+          portfolio_url:portfolio || null,
+          answers:p.answers && typeof p.answers === "object" && !Array.isArray(p.answers) ? p.answers : {},
+          requirements_confirmed:true
+        };
+        const {data:result,error}=await admin.from("job_applications").insert(record).select("id,job_title,status,created_at").single();
+        if(error) {
+          if(error.code==="23505") throw new Error("لديك طلب قائم أو مقبول لهذه الوظيفة بالفعل");
+          fail(error);
+        }
+        data=result;
+        break;
+      }
+      case "job.list_applications": {
+        requireRole("admin","employee");
+        let query=admin.from("job_applications").select("id,user_id,job_code,job_title,full_name,phone,email,country,city,work_area,address,skills,experience,availability,portfolio_url,answers,requirements_confirmed,status,review_reason,created_at,reviewed_at").order("created_at",{ascending:false}).limit(250);
+        if(body.status && ["pending","under_review","accepted","rejected"].includes(String(body.status))) query=query.eq("status",String(body.status));
+        const {data:rows,error}=await query;
+        if(error) fail(error);
+        data=rows||[];
+        break;
+      }
+      case "job.review_application": {
+        requireRole("admin","employee");
+        const status=String(body.status||"");
+        if(!["under_review","accepted","rejected"].includes(status)) throw new Error("حالة المراجعة غير صالحة");
+        const reason=String(body.reason||"").trim().slice(0,1000);
+        if(status==="rejected" && !reason) throw new Error("اكتب سبب الرفض قبل الحفظ");
+        const {data:result,error}=await admin.from("job_applications").update({
+          status,review_reason:reason||null,reviewed_by:user.id,reviewed_at:new Date().toISOString(),updated_at:new Date().toISOString()
+        }).eq("id",String(body.application_id||"")).select("id,user_id,job_title,status,review_reason").single();
+        if(error) fail(error);
+        await admin.from("audit_logs").insert({user_id:user.id,action:"admin.job_application_reviewed",details:result});
+        await sendUserPush(result.user_id,"تحديث طلب التوظيف","تم تحديث حالة طلبك لوظيفة "+result.job_title+".","/careers");
+        data=result;
+        break;
+      }
       case "professional.submit_application": {
         requireRole("citizen");
         const p = body.payload || {};
