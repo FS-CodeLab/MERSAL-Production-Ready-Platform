@@ -2,6 +2,8 @@ name: Mersal build and ZIP
 on:
   push:
     branches: ["rebuild/three-portals-preserve-db"]
+  pull_request:
+    branches: ["main"]
   workflow_dispatch:
 permissions:
   contents: read
