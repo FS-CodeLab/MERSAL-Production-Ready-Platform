@@ -321,9 +321,10 @@ begin
   if auth.uid() is not null then
     perform public.mersal_assert_account_active(auth.uid());
   end if;
-  return coalesce(new,old);
+  if tg_op = 'DELETE' then return old; end if;
+  return new;
 end;
-$$;
+$;
 revoke all on function public.mersal_guard_suspended_actor() from public;
 grant execute on function public.mersal_guard_suspended_actor() to authenticated, service_role;
 
