@@ -270,6 +270,28 @@ Deno.serve(async req => {
         data = result;
         break;
       }
+      case "admin.platform_statement": {
+        requireRole("admin");
+        let accountQuery = admin.from("platform_accounts").select("id,account_code,account_name,currency,balance,active");
+        if (body.account_id) accountQuery = accountQuery.eq("id",String(body.account_id));
+        else accountQuery = accountQuery.eq("account_code","company_wallet");
+        const { data: treasury, error: treasuryError } = await accountQuery.maybeSingle();
+        if (treasuryError) fail(treasuryError);
+        if (!treasury) throw new Error("حساب خزينة مِرسال غير موجود");
+        const { data: treasuryRows, error: treasuryRowsError, count: treasuryCount } = await admin.from("platform_account_transactions")
+          .select("id,amount,direction,kind,reference_id,description,created_at",{count:"exact"})
+          .eq("platform_account_id",treasury.id).order("created_at",{ascending:false}).limit(5000);
+        if (treasuryRowsError) fail(treasuryRowsError);
+        data = {
+          account:treasury,
+          transactions:(treasuryRows||[]).reverse(),
+          total_transactions:treasuryCount||0,
+          truncated:(treasuryCount||0)>5000,
+          generated_at:new Date().toISOString(),
+          brand:{name:"مِرسال للنقليات والخدمات اللوجستية",slogan:"مِرسال… طريقك الأسرع للوصول"}
+        };
+        break;
+      }
       case "wallet.statement": {
         const isAdministrator = roleNames.includes("admin");
         const targetUserId = isAdministrator && body.user_id ? String(body.user_id) : user.id;
