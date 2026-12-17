@@ -14,7 +14,7 @@ Next.js 15 App Router, TypeScript, React 19, Supabase Auth/Postgres/Storage/Edge
 
 ## Critical database safety
 This rebuild intentionally does **not** reset, recreate, or drop the existing Supabase project. The historical SQL migrations in `supabase/migrations` are retained as reference only. **Do not run them again against an already provisioned database.**
-Before any schema change, run and review `supabase/audit/000_read_only_existing_database_audit.sql`. New migrations must be additive, reviewed against the live schema, and applied only after a backup.
+Before any schema change, run and review `supabase/audit/000_read_only_existing_database_audit.sql`. New migrations must be additive, reviewed against the live schema, and applied only after a backup. Migration `008_operational_controls.sql` adds cash/wallet/manual-top-up/online-payment/platform switches, hierarchical city/area/neighborhood/street availability, and merchant pause controls. Apply it only after the read-only audit, backup, and confirmation that migrations 001–007 (or their equivalent schema) are already present.
 
 ## Local setup
 1. Install Node.js 20.9+.
