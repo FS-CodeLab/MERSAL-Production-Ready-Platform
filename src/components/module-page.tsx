@@ -10,7 +10,7 @@ import { CustomerStorefront } from "@/components/customer-storefront";
 import { AdminOrderAssignmentPanel } from "@/components/admin-order-assignment";
 import { CaptainCashRemittanceAdmin } from "@/components/captain-cash-remittance-admin";
 import { BusinessCategoryAdmin } from "@/components/business-category-admin";
-import { AdminCouponWorkspace,AdminDocumentReviewWorkspace,EmployeePermissionWorkspace } from "@/components/admin-workspaces";
+import { AdminCouponWorkspace,AdminDocumentReviewWorkspace,EmployeePermissionWorkspace,AdminSupportWorkspace } from "@/components/admin-workspaces";
 
 type Row = Record<string, unknown> & { business_profiles?: { business_name?: string } };
 type StorefrontProduct = {id:string;business_id:string;name:string;description:string|null;category:string|null;price:number;customer_price:number;merchant_markup:number;business_profiles:{business_name:string;zone_id:string|null}};
@@ -70,9 +70,9 @@ export async function ModulePage({module}:{module:string}){
  {module==="wallet"&&<><div className="metric-card"><span className="metric-label">الرصيد المتاح</span><strong>{data.wallet?new Intl.NumberFormat("ar-PS",{style:"currency",currency:data.wallet.currency||"ILS"}).format(data.wallet.balance):"لا توجد محفظة مرتبطة بهذا الدور"}</strong></div>{data.wallet&&<WalletStatementButton walletId={data.wallet.id} label="تنزيل كشف حساب المحفظة"/>}<WalletTransferForm/>{(data.roles||[]).some(r=>["captain","business"].includes(r))&&<WithdrawalForm/>}</>}
  {module==="orders"&&data.roles?.some(r=>["admin","employee"].includes(r))&&<AdminOrderAssignmentPanel orders={(data.orders||[]) as unknown as AssignmentOrder[]} captains={(data.users||[]).filter(u=>u.roles.includes("captain")&&u.account_status==="active").map(u=>({id:u.id,full_name:u.full_name,phone:u.phone}))}/>}{module==="orders"&&data.roles?.includes("captain")&&<OrderStatusForm/>}
  {module==="businesses"&&<><BusinessCategoryAdmin/><AdminReviewQueue items={data.applications||[]} kind="application"/></>}
- {module==="coupons"&&data.roles?.includes("admin")&&<AdminCouponWorkspace/>}
+ {module==="coupons"&&(data.roles?.includes("admin")||data.employee_permissions?.includes("coupons.manage"))&&<AdminCouponWorkspace/>}
  {module==="security"&&data.roles?.includes("admin")&&<EmployeePermissionWorkspace/>}
- {module==="documents"&&data.roles?.includes("admin")&&<AdminDocumentReviewWorkspace/>}
+ {module==="documents"&&(data.roles?.includes("admin")||data.employee_permissions?.includes("documents.review"))&&<AdminDocumentReviewWorkspace/>}\n {module==="support"&&(data.roles?.includes("admin")||data.employee_permissions?.includes("support.manage"))&&<AdminSupportWorkspace/>}
  {module==="accounting"&&data.roles?.includes("admin")&&<CaptainCashRemittanceAdmin/>}
  {module==="payments"&&data.roles?.includes("admin")&&<PaymentProvidersAdmin initialMethods={(data.admin_payment_methods||[]) as Array<{id:string;name:string;account_name:string;account_number:string;instructions:string;active:boolean}>}/>}
  {module==="payments"&&<div className="panel-card"><h3>طلبات الشحن والسحب</h3><p className="muted">مراجعة الطلبات المالية متاحة من مركز الإدارة بعد تحميل بيانات الطلبات المعلقة.</p><AdminReviewQueue items={data.topups||[]} kind="topup"/><AdminReviewQueue items={data.withdrawals||[]} kind="withdrawal"/></div>}
