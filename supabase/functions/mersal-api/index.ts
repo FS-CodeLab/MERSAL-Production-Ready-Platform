@@ -102,7 +102,7 @@ Deno.serve(async req => {
         }
 
         let ordersQuery = admin.from("orders")
-          .select("id,citizen_id,business_id,captain_id,delivery_fee,items_total,total,status,delivery_address,notes,created_at,delivered_at")
+          .select("id,citizen_id,business_id,captain_id,delivery_fee,items_total,total,captain_due,captain_earning,order_number,status,delivery_address,notes,created_at,delivered_at")
           .order("created_at", { ascending: false }).limit(30);
         if (primaryRole === "citizen") ordersQuery = ordersQuery.eq("citizen_id", user.id);
         else if (primaryRole === "captain") ordersQuery = ordersQuery.eq("captain_id", user.id);
@@ -474,6 +474,28 @@ Deno.serve(async req => {
         if(topup?.user_id)await sendUserPush(topup.user_id,"تحديث طلب شحن المحفظة",approved?"تم اعتماد طلب شحن محفظتك.":"تم رفض طلب شحن المحفظة. راجع التفاصيل من حسابك.","/customer/wallet");
         data = result;
         break;
+      }
+      case "captain.get_presence": {
+        requireRole("captain");
+        const {data:presence,error}=await admin.from("captain_profiles").select("is_online,last_seen_at,vehicle_type,city,work_zone").eq("user_id",user.id).maybeSingle();
+        if(error)fail(error); data=presence||{is_online:false,last_seen_at:null}; break;
+      }
+      case "captain.set_presence": {
+        requireRole("captain");
+        const online=body.is_online===true;
+        const {data:presence,error}=await admin.from("captain_profiles").update({is_online:online,last_seen_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq("user_id",user.id).select("is_online,last_seen_at").single();
+        if(error)fail(error); data=presence; break;
+      }
+      case "captain.share_location": {
+        requireRole("captain");
+        const latitude=Number(body.latitude),longitude=Number(body.longitude),accuracy=Number(body.accuracy_meters||0);
+        if(!Number.isFinite(latitude)||latitude < -90||latitude > 90||!Number.isFinite(longitude)||longitude < -180||longitude > 180)throw new Error("إحداثيات الموقع غير صحيحة");
+        if(Number.isFinite(accuracy)&&accuracy>10000)throw new Error("دقة الموقع ضعيفة؛ حاول في مكان مفتوح");
+        const now=new Date();
+        const {data:location,error}=await admin.from("user_location_shares").upsert({user_id:user.id,latitude,longitude,accuracy_meters:Number.isFinite(accuracy)?accuracy:null,captured_at:now.toISOString(),expires_at:new Date(now.getTime()+10*60*1000).toISOString()},{onConflict:"user_id"}).select("latitude,longitude,accuracy_meters,captured_at,expires_at").single();
+        if(error)fail(error);
+        await admin.from("captain_profiles").update({last_seen_at:now.toISOString(),updated_at:now.toISOString()}).eq("user_id",user.id);
+        data=location; break;
       }
       case "business.get_operations": {
         requireRole("business");
