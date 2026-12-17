@@ -270,7 +270,7 @@ Deno.serve(async req => {
         break;
       }
       case "wallet.statement": {
-        const isAdministrator = roleNames.includes("admin") || roleNames.includes("employee");
+        const isAdministrator = roleNames.includes("admin");
         const targetUserId = isAdministrator && body.user_id ? String(body.user_id) : user.id;
         if (!isAdministrator && targetUserId !== user.id) throw new Error("لا يمكنك عرض كشف حساب مستخدم آخر");
         let walletQuery = admin.from("wallets").select("id,owner_id,wallet_type,balance,currency");
