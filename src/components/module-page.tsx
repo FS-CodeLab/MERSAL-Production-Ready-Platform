@@ -3,7 +3,7 @@ import { CircleAlert } from "lucide-react";
 import { ProductForm,WalletTransferForm,WithdrawalForm,OrderStatusForm,AdminReviewQueue } from "@/components/portal-actions";
 import { OperationalSettingsPanel,MerchantOperationsPanel } from "@/components/operational-settings";
 import { AdminAccountControls,AdminWalletReversalPanel } from "@/components/admin-finance-controls";
-import { WalletStatementButton } from "@/components/wallet-statement";
+import { WalletStatementButton,TreasuryStatementButton } from "@/components/wallet-statement";
 
 type Row = Record<string, unknown> & { business_profiles?: { business_name?: string } };
 type ManagedUser = {
@@ -54,7 +54,7 @@ export async function ModulePage({module}:{module:string}){
  <div className="page-intro"><span className="eyebrow">خدمات مِرسال</span><h2>{c.title}</h2><p>{c.description}</p></div>
  {module==="settings"&&data.roles?.includes("admin")&&<><OperationalSettingsPanel settings={data.operational_settings||{}} zones={data.zones||[]}/><MerchantOperationsPanel businesses={data.businesses||[]}/></>}
  {module==="users"&&data.roles?.includes("admin")&&<AdminAccountControls users={data.users||[]}/>}
- {module==="accounting"&&data.roles?.includes("admin")&&<AdminWalletReversalPanel users={data.users||[]}/>}
+ {module==="accounting"&&data.roles?.includes("admin")&&<><TreasuryStatementButton/><AdminWalletReversalPanel users={data.users||[]}/></>}
  {module==="products"&&data.roles?.includes("business")&&<ProductForm/>}
  {module==="wallet"&&<><div className="metric-card"><span className="metric-label">الرصيد المتاح</span><strong>{data.wallet?new Intl.NumberFormat("ar-PS",{style:"currency",currency:data.wallet.currency||"ILS"}).format(data.wallet.balance):"لا توجد محفظة مرتبطة بهذا الدور"}</strong></div>{data.wallet&&<WalletStatementButton walletId={data.wallet.id} label="تنزيل كشف حساب المحفظة"/>}<WalletTransferForm/>{(data.roles||[]).some(r=>["captain","business"].includes(r))&&<WithdrawalForm/>}</>}
  {module==="orders"&&<OrderStatusForm/>}
