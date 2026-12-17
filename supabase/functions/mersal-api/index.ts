@@ -56,6 +56,39 @@ Deno.serve(async req => {
     if (rolesError) fail(rolesError);
     const roleNames = (roles || []).map((x: any) => x.role);
     const body = await req.json();
+    const employeePermissionByAction:Record<string,string>={
+      "admin.assign_captain":"orders.assign",
+      "admin.review_application":"applications.review",
+      "admin.review_topup":"finance.approve",
+      "admin.review_withdrawal":"finance.approve",
+      "admin.record_captain_cash_remittance":"finance.approve",
+      "admin.list_captain_cash_receivables":"finance.read",
+      "admin.platform_statement":"finance.read",
+      "admin.reverse_citizen_wallet":"finance.reverse",
+      "admin.set_account_status":"users.manage",
+      "admin.list_business_categories":"businesses.manage",
+      "admin.save_business_category":"businesses.manage",
+      "admin.set_business_category_status":"businesses.manage",
+      "admin.upsert_delivery_zone":"settings.manage",
+      "admin.set_delivery_zone_status":"settings.manage",
+      "admin.set_business_operations":"settings.manage",
+      "admin.set_zone_operations":"settings.manage",
+      "admin.update_operational_settings":"settings.manage",
+      "admin.upsert_delivery_price":"settings.manage",
+      "admin.set_delivery_price_status":"settings.manage",
+      "admin.list_payment_providers":"payments.manage",
+      "admin.save_payment_provider":"payments.manage",
+      "admin.set_payment_provider_status":"payments.manage",
+      "admin.preflight_payment_provider":"payments.manage",
+      "admin.upsert_payment_method":"payments.manage",
+      "admin.set_payment_method_status":"payments.manage",
+      "job.list_applications":"jobs.review",
+      "job.review_application":"jobs.review"
+    };
+    const {data:employeeGrantRows,error:employeeGrantError}=await admin.from("employee_permission_grants").select("permission_key").eq("user_id",user.id).eq("active",true);
+    if(employeeGrantError)fail(employeeGrantError);
+    const employeePermissions=new Set((employeeGrantRows||[]).map((x:any)=>x.permission_key));
+    const hasEmployeePermission=(key:string)=>employeePermissions.has(key);
     const { data: actorProfile, error: actorProfileError } = await admin.from("profiles")
       .select("account_status,account_status_reason,account_status_until").eq("id", user.id).single();
     if (actorProfileError) fail(actorProfileError);
@@ -64,6 +97,12 @@ Deno.serve(async req => {
       throw new Error("حسابك موقوف مؤقتًا من إدارة مِرسال. راجع سبب الإيقاف أو تواصل مع الدعم.");
     }
     const requireRole = (...allowed: string[]) => {
+      if (roleNames.includes("admin")) return;
+      if (roleNames.includes("employee") && allowed.includes("employee")) {
+        const needed=employeePermissionByAction[String(body.action||"")];
+        if (!needed || !hasEmployeePermission(needed)) throw new Error("لا تملك الصلاحية المحددة لهذه العملية؛ راجع مدير النظام.");
+        return;
+      }
       if (!allowed.some(x => roleNames.includes(x))) throw new Error("لا تملك الصلاحية");
     };
 
@@ -137,7 +176,7 @@ Deno.serve(async req => {
           if (methodsError) fail(methodsError);
           paymentMethods = methods || [];
         }
-        const isAdmin = ["admin", "employee"].some(role => roleNames.includes(role));
+        const isAdmin = roleNames.includes("admin");
         const [zonesResult, pricesResult] = await Promise.all([
           admin.from("delivery_zones").select("id,name,active,parent_id,zone_level,accepting_orders,service_paused,pause_reason,sort_order").eq("active", true).eq("accepting_orders", true).eq("service_paused", false).order("sort_order").order("name"),
           admin.from("delivery_prices").select("id,from_zone,to_zone,price,included_km,extra_km_rate,minimum_fee,active").eq("active", true)
