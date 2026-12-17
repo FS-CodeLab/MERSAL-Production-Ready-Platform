@@ -39,3 +39,7 @@ Import the repository into Vercel, configure the two `NEXT_PUBLIC_SUPABASE_*` va
 
 ## Continuous integration
 The `Mersal build and ZIP` GitHub Actions workflow runs TypeScript validation, linting, a production build, and packages a ZIP artifact for each update to the rebuild branch.
+
+
+## Account statements
+Citizens, captains, merchants, and administrators can open branded Arabic wallet statements and print/save them as PDF. Administrators can request statements for each wallet type from the account controls.
