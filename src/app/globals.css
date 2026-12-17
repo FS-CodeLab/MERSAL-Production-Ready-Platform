@@ -102,3 +102,5 @@
 .transfer-recipient-confirm span{font-size:11px;color:#806535}
 .transfer-recipient-confirm strong{font-size:19px;color:#152844}
 .transfer-recipient-confirm small{font-size:11px;color:#6c7480}
+
+.pwa-install-button{position:fixed;z-index:1000;bottom:18px;left:18px;border:1px solid #d7bd85;border-radius:999px;padding:11px 18px;background:#14243d;color:#f8e8c3;font-weight:800;box-shadow:0 10px 28px rgba(8,20,36,.25)}
