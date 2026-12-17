@@ -1,6 +1,7 @@
 "use client";
 import {useCallback,useEffect,useState} from "react";
 import {createSupabaseBrowserClient} from "@/lib/supabase/browser";
+import type {RealtimeChannel} from "@supabase/supabase-js";
 declare global{interface Window{webkitAudioContext?:typeof AudioContext}}
 export function NotificationCenter(){
  const [sound,setSound]=useState(false);
@@ -8,7 +9,7 @@ export function NotificationCenter(){
  const deliver=useCallback((title:string,body:string)=>{if(sound)play();if(document.hidden&&"Notification"in window&&Notification.permission==="granted")new Notification(title,{body,tag:"mersal-notification"});},[sound,play]);
  useEffect(()=>{
   setSound(window.localStorage.getItem("mersal-notification-sound")==="on");
-  let active=true;let channel:ReturnType<ReturnType<typeof createSupabaseBrowserClient>["channel"]>|null=null;
+  let active=true;let channel:RealtimeChannel|null=null;
   const supabase=createSupabaseBrowserClient();
   void supabase.auth.getUser().then(({data})=>{
    if(!active||!data.user)return;
