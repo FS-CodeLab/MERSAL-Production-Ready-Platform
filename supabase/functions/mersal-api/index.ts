@@ -238,7 +238,7 @@ Deno.serve(async req => {
       case "citizen.create_order": {
         requireRole("citizen");
         const items = Array.isArray(body.items) ? body.items : [];
-        const {data:result,error}=await userDb.rpc("create_citizen_order_secure",{
+        const {data:result,error}=await userDb.rpc("create_citizen_order_api",{
           p_business_id:String(body.business_id||""),
           p_to_zone:String(body.to_zone||""),
           p_delivery_address:String(body.delivery_address||""),
