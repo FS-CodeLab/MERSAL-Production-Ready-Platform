@@ -11,6 +11,7 @@ import { AdminOrderAssignmentPanel } from "@/components/admin-order-assignment";
 import { CaptainCashRemittanceAdmin } from "@/components/captain-cash-remittance-admin";
 import { BusinessCategoryAdmin } from "@/components/business-category-admin";
 import { AdminCouponWorkspace,AdminDocumentReviewWorkspace,EmployeePermissionWorkspace,AdminSupportWorkspace } from "@/components/admin-workspaces";
+import { CustomerWalletTopup,AdminTopupReviewWorkspace } from "@/components/wallet-topup-workspace";
 
 type Row = Record<string, unknown> & { business_profiles?: { business_name?: string } };
 type StorefrontProduct = {id:string;business_id:string;name:string;description:string|null;category:string|null;price:number;customer_price:number;merchant_markup:number;business_profiles:{business_name:string;zone_id:string|null}};
@@ -30,7 +31,7 @@ type DashboardData = {
  employee_permissions?:string[];
  wallet?:{id:string;balance:number;currency:string}|null;
  transactions?:Row[];orders?:Row[];products?:Row[];applications?:Row[];
- topups?:Row[];withdrawals?:Row[];admin_payment_methods?:Row[];
+ topups?:Row[];withdrawals?:Row[];admin_payment_methods?:Row[];payment_methods?:Array<{id:string;name:string;account_name:string|null;account_number:string|null;instructions:string|null;logo_path?:string|null}>;
  operational_settings?:Record<string,unknown>;zones?:Zone[];businesses?:Business[];users?:ManagedUser[];
  [key:string]:unknown;
 };
@@ -70,7 +71,8 @@ export async function ModulePage({module}:{module:string}){
  {module==="users"&&data.roles?.includes("admin")&&<AdminAccountControls users={data.users||[]}/>}
  {module==="accounting"&&data.roles?.includes("admin")&&<><TreasuryStatementButton/><AdminWalletReversalPanel users={data.users||[]}/></>}
  {module==="products"&&data.roles?.includes("business")&&<><ProductForm/><ProductVariantForm products={(data.products||[]).map(p=>({id:String(p.id),name:String(p.name)}))}/></>}
- {module==="wallet"&&<><div className="metric-card"><span className="metric-label">الرصيد المتاح</span><strong>{data.wallet?new Intl.NumberFormat("ar-PS",{style:"currency",currency:data.wallet.currency||"ILS"}).format(data.wallet.balance):"لا توجد محفظة مرتبطة بهذا الدور"}</strong></div>{data.wallet&&<WalletStatementButton walletId={data.wallet.id} label="تنزيل كشف حساب المحفظة"/>}<WalletTransferForm/>{(data.roles||[]).some(r=>["captain","business"].includes(r))&&<WithdrawalForm/>}</>}
+ {module==="wallet"&&data.roles?.includes("citizen")&&<CustomerWalletTopup wallet={data.wallet||null} paymentMethods={data.payment_methods||[]}/>}
+ {module==="wallet"&&!data.roles?.includes("citizen")&&<><div className="metric-card"><span className="metric-label">الرصيد المتاح</span><strong>{data.wallet?new Intl.NumberFormat("ar-PS",{style:"currency",currency:data.wallet.currency||"ILS"}).format(data.wallet.balance):"لا توجد محفظة مرتبطة بهذا الدور"}</strong></div>{data.wallet&&<WalletStatementButton walletId={data.wallet.id} label="تنزيل كشف حساب المحفظة"/>}<WalletTransferForm/>{(data.roles||[]).some(r=>["captain","business"].includes(r))&&<WithdrawalForm/>}</>}
  {module==="orders"&&data.roles?.some(r=>["admin","employee"].includes(r))&&<AdminOrderAssignmentPanel orders={(data.orders||[]) as unknown as AssignmentOrder[]} captains={(data.users||[]).filter(u=>u.roles.includes("captain")&&u.account_status==="active").map(u=>({id:u.id,full_name:u.full_name,phone:u.phone}))}/>}{module==="orders"&&data.roles?.includes("captain")&&<OrderStatusForm/>}
  {module==="businesses"&&<><BusinessCategoryAdmin/><AdminReviewQueue items={data.applications||[]} kind="application"/></>}
  {module==="coupons"&&(data.roles?.includes("admin")||data.employee_permissions?.includes("coupons.manage"))&&<AdminCouponWorkspace/>}
@@ -79,7 +81,7 @@ export async function ModulePage({module}:{module:string}){
  {module==="support"&&(data.roles?.includes("admin")||data.employee_permissions?.includes("support.manage"))&&<AdminSupportWorkspace/>}
  {module==="accounting"&&data.roles?.includes("admin")&&<CaptainCashRemittanceAdmin/>}
  {module==="payments"&&data.roles?.includes("admin")&&<PaymentProvidersAdmin initialMethods={(data.admin_payment_methods||[]) as Array<{id:string;name:string;account_name:string;account_number:string;instructions:string;active:boolean}>}/>}
- {module==="payments"&&<div className="panel-card"><h3>طلبات الشحن والسحب</h3><p className="muted">مراجعة الطلبات المالية متاحة من مركز الإدارة بعد تحميل بيانات الطلبات المعلقة.</p><AdminReviewQueue items={data.topups||[]} kind="topup"/><AdminReviewQueue items={data.withdrawals||[]} kind="withdrawal"/></div>}
+ {module==="payments"&&data.roles?.includes("admin")&&<><AdminTopupReviewWorkspace items={(data.topups||[]) as unknown as Array<{id:string;user_id:string;amount:number;method_id:string|null;receipt_path:string;reference:string|null;status:string;created_at:string}>} paymentMethods={(data.admin_payment_methods||[]) as unknown as Array<{id:string;name:string;account_name:string|null;account_number:string|null;instructions:string|null;logo_path?:string|null}>}/><div className="panel-card"><h3>طلبات السحب</h3><AdminReviewQueue items={data.withdrawals||[]} kind="withdrawal"/></div></>}
  {module!=="discover"&&rows.length>0?<div className="table-wrap"><table><thead><tr>{c.headers.map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>{rows.map((r,i)=><tr key={String(r.id||i)}>{module==="discover"?<><td>{String(r.name||"—")}</td><td>{String(r.business_profiles?.business_name||"—")}</td><td>{String(r.category||"—")}</td><td><b>{new Intl.NumberFormat("ar-PS",{style:"currency",currency:"ILS"}).format(Number(r.customer_price??r.price??0))}</b>{Number(r.merchant_markup||0)>0&&<small className="catalog-price-note">سعر المتجر {Number(r.price).toFixed(2)} + رسوم مِرسال {Number(r.merchant_markup).toFixed(2)}</small>}</td></>:<><td>{String(r.name||r.description||r.id||"—")}</td><td>{String(r.status||r.category||r.kind||"—")}</td><td>{String(r.total??r.price??r.amount??"—")}</td><td>{String(r.created_at||r.active||"—")}</td></>}</tr>)}</tbody></table></div>:module==="discover"?null:<div className="panel-card"><h3>بيانات الوحدة</h3><p className="muted">{module==="products"?"أضف منتجاتك من النموذج أعلاه.":module==="wallet"?"تظهر الحركات هنا عند توفرها في حسابك.":"لا توجد سجلات لعرضها حاليًا، أو أن الوحدة تحتاج استكمال الربط بعد تدقيق قاعدة البيانات."}</p></div>}
  </div>;
 }
