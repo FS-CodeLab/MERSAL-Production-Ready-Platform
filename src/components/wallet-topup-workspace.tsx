@@ -3,7 +3,7 @@ import {FormEvent,useMemo,useState} from "react";
 import {createSupabaseBrowserClient} from "@/lib/supabase/browser";
 
 type Method={id:string;name:string;account_name:string|null;account_number:string|null;instructions:string|null;logo_path?:string|null};
-type Topup={id:string;user_id:string;amount:number;method_id:string|null;receipt_path:string;reference:string|null;status:string;created_at:string};
+type Topup={id:string;user_id:string;full_name?:string;phone?:string|null;amount:number;method_id:string|null;receipt_path:string;reference:string|null;status:string;created_at:string};
 
 function api(payload:Record<string,unknown>){const supabase=createSupabaseBrowserClient();return supabase.functions.invoke("mersal-api",{body:payload});}
 function logoUrl(path:string|null|undefined){if(!path)return "";return createSupabaseBrowserClient().storage.from("payment-method-logos").getPublicUrl(path).data.publicUrl;}
@@ -36,7 +36,7 @@ export function AdminTopupReviewWorkspace({items,paymentMethods}:{items:Topup[];
  return <section className="panel-card"><div className="section-heading"><div><h3>طلبات شحن المحافظ الواردة</h3><p>راجع صورة الإيصال وبيانات التحويل قبل اعتماد أي مبلغ.</p></div><span className="count-chip">{items.length} طلب معلق</span></div>
   {error&&<p className="form-error" role="alert">{error}</p>}{notice&&<p className="form-success" role="status">{notice}</p>}
   {items.filter(item=>!completed.includes(item.id)).length===0?<p className="muted">لا توجد طلبات شحن معلقة حاليًا.</p>:items.filter(item=>!completed.includes(item.id)).map(item=>{const m=item.method_id?methods.get(item.method_id):undefined;return <article className="topup-review-card" key={item.id}>
-   <div className="topup-review-head"><div><b>طلب شحن {new Intl.NumberFormat("ar-PS",{style:"currency",currency:"ILS"}).format(Number(item.amount))}</b><small>معرّف المواطن: {item.user_id}</small><small>تاريخ الطلب: {new Date(item.created_at).toLocaleString("ar-PS")}</small></div><span className="state-pill">قيد المراجعة</span></div>
+   <div className="topup-review-head"><div><b>طلب شحن {new Intl.NumberFormat("ar-PS",{style:"currency",currency:"ILS"}).format(Number(item.amount))}</b><small>المواطن: {item.full_name||item.user_id} {item.phone? " • "+item.phone:""}</small><small>تاريخ الطلب: {new Date(item.created_at).toLocaleString("ar-PS")}</small></div><span className="state-pill">قيد المراجعة</span></div>
    <div className="topup-review-method">{m?.logo_path&&<img src={logoUrl(m.logo_path)} alt={m.name}/>}<div><b>{m?.name||"وسيلة دفع"}</b><small>{m?.account_name||""} • {m?.account_number||""}</small></div></div>
    {item.reference&&<p className="muted">مرجع التحويل: {item.reference}</p>}
    <div className="review-actions"><button type="button" onClick={()=>void openReceipt(item)}>عرض إيصال التحويل</button><button type="button" disabled={!!busy} onClick={()=>void review(item,true)}>اعتماد وإضافة الرصيد</button></div>
