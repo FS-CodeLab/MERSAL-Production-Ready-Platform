@@ -555,6 +555,52 @@ Deno.serve(async req => {
         if(messageError)fail(messageError);
         data={conversations:conversations||[],messages:messages||[]}; break;
       }
+      case "citizen.list_business_conversations": {
+        requireRole("citizen");
+        const {data:rows,error}=await admin.from("business_conversations").select("id,business_id,order_id,subject,status,last_message_at").eq("customer_id",user.id).order("last_message_at",{ascending:false}).limit(100);
+        if(error)fail(error);
+        const ids=(rows||[]).map((x:any)=>x.id);
+        const businessIds=[...new Set((rows||[]).map((x:any)=>x.business_id))];
+        const [businessResult,messageResult]=await Promise.all([
+          businessIds.length?admin.from("business_profiles").select("user_id,business_name").in("user_id",businessIds):Promise.resolve({data:[],error:null}),
+          ids.length?admin.from("business_messages").select("id,conversation_id,sender_id,sender_role,message,created_at,read_at").in("conversation_id",ids).order("created_at",{ascending:false}).limit(500):Promise.resolve({data:[],error:null})
+        ]);
+        if(businessResult.error)fail(businessResult.error); if(messageResult.error)fail(messageResult.error);
+        const names=Object.fromEntries((businessResult.data||[]).map((x:any)=>[x.user_id,x.business_name||"منشأة"]));
+        data={conversations:(rows||[]).map((x:any)=>({...x,business_name:names[x.business_id]||"منشأة"})),messages:messageResult.data||[]};
+        break;
+      }
+      case "citizen.start_business_conversation": {
+        requireRole("citizen");
+        const businessId=String(body.business_id||"");
+        const message=String(body.message||"").trim().slice(0,4000);
+        if(!businessId||!message)throw new Error("حدد المنشأة واكتب رسالتك");
+        const {data:business,error:businessError}=await admin.from("business_profiles").select("user_id,business_name").eq("user_id",businessId).maybeSingle();
+        if(businessError)fail(businessError);
+        if(!business)throw new Error("المنشأة غير موجودة");
+        let orderId:string|null=null;
+        if(body.order_id){
+          const {data:order,error:orderError}=await admin.from("orders").select("id").eq("id",String(body.order_id)).eq("citizen_id",user.id).eq("business_id",businessId).maybeSingle();
+          if(orderError)fail(orderError);
+          if(!order)throw new Error("الطلب المحدد غير مرتبط بحسابك أو بهذه المنشأة");
+          orderId=order.id;
+        }
+        let conversationQuery=admin.from("business_conversations").select("id,status").eq("business_id",businessId).eq("customer_id",user.id).eq("status","open");
+        conversationQuery=orderId?conversationQuery.eq("order_id",orderId):conversationQuery.is("order_id",null);
+        let {data:conversation,error:conversationError}=await conversationQuery.maybeSingle();
+        if(conversationError)fail(conversationError);
+        if(!conversation){
+          const {data:created,error:createError}=await admin.from("business_conversations").insert({business_id:businessId,customer_id:user.id,order_id:orderId,subject:orderId?"استفسار حول الطلب":"رسالة من العميل"}).select("id,status").single();
+          if(createError)fail(createError);
+          conversation=created;
+        }
+        const {data:sent,error:sendError}=await admin.from("business_messages").insert({conversation_id:conversation.id,sender_id:user.id,sender_role:"citizen",message}).select("id,conversation_id,sender_id,sender_role,message,created_at").single();
+        if(sendError)fail(sendError);
+        await admin.from("business_conversations").update({last_message_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq("id",conversation.id);
+        await sendUserPush(businessId,"رسالة جديدة من عميل",message.slice(0,140),"/portal/business");
+        data={conversation_id:conversation.id,business_name:business.business_name,message:sent};
+        break;
+      }
       case "business.send_message": {
         requireRole("business");
         const message=String(body.message||"").trim().slice(0,4000);
