@@ -4,11 +4,16 @@ import webpush from "web-push";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 export const runtime="nodejs";
 export async function POST(request:Request){
-  const userDb=await createSupabaseServerClient();
-  const {data:{user},error:authError}=await userDb.auth.getUser();
-  if(authError||!user)return NextResponse.json({error:"يلزم تسجيل الدخول."},{status:401});
-  const {data:roles,error:rolesError}=await userDb.from("user_roles").select("role").eq("user_id",user.id);
-  if(rolesError||!roles?.some(row=>row.role==="admin"))return NextResponse.json({error:"صلاحية الإدارة مطلوبة."},{status:403});
+  const internalSecret=process.env.MERSAL_PUSH_INTERNAL_SECRET;
+  const authorization=request.headers.get("authorization")||"";
+  const trustedInternal=!!internalSecret&&authorization==="Bearer "+internalSecret;
+  if(!trustedInternal){
+    const userDb=await createSupabaseServerClient();
+    const {data:{user},error:authError}=await userDb.auth.getUser();
+    if(authError||!user)return NextResponse.json({error:"يلزم تسجيل الدخول."},{status:401});
+    const {data:roles,error:rolesError}=await userDb.from("user_roles").select("role").eq("user_id",user.id);
+    if(rolesError||!roles?.some(row=>row.role==="admin"))return NextResponse.json({error:"صلاحية الإدارة مطلوبة."},{status:403});
+  }
   const body=await request.json().catch(()=>null);
   const userId=String(body?.user_id||"");
   const title=String(body?.title||"مِرسال");
