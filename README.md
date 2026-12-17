@@ -50,3 +50,6 @@ Citizens, captains, merchants, and administrators can open branded Arabic wallet
 - Explicit, revocable user location sharing from the address module; the latest location expires after 24 hours.
 - Internal wallet transfers require a recipient phone lookup and show the recipient's full registered name before the sender confirms. The database RPC rechecks the exact recipient ID under a row lock.
 - Apply additive migration 010 and configure VAPID, server-only Supabase service role, and internal Edge Function push secrets before enabling push in production.
+
+## External payout integration boundary
+The provider toggle and withdrawal controls are present, but live automatic Jawwal Pay/PalPay payouts and administrator-initiated payouts from the Mersal treasury must remain disabled until the official provider API contract, merchant account permissions, signing/authentication method, idempotency rules, and webhook/callback verification are integrated and tested. Never mark a payout successful based only on an HTTP request being accepted.
