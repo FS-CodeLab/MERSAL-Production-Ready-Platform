@@ -2,7 +2,7 @@
 import {useCallback,useEffect,useRef,useState} from "react";
 import {createSupabaseBrowserClient} from "@/lib/supabase/browser";
 type Toast={id:string;title:string;body:string;kind?:string};
-declare global{interface Window{AudioContext?:typeof AudioContext;webkitAudioContext?:typeof AudioContext}}
+declare global{interface Window{webkitAudioContext?:typeof AudioContext}}
 export function NotificationCenter(){
  const [items,setItems]=useState<Toast[]>([]);const [sound,setSound]=useState(false);const timers=useRef<number[]>([]);
  const play=useCallback(()=>{try{const Ctx=window.AudioContext||window.webkitAudioContext;if(!Ctx)return;const ctx=new Ctx();const osc=ctx.createOscillator();const gain=ctx.createGain();osc.type="sine";osc.frequency.setValueAtTime(880,ctx.currentTime);osc.frequency.exponentialRampToValueAtTime(660,ctx.currentTime+.16);gain.gain.setValueAtTime(.0001,ctx.currentTime);gain.gain.exponentialRampToValueAtTime(.12,ctx.currentTime+.02);gain.gain.exponentialRampToValueAtTime(.0001,ctx.currentTime+.25);osc.connect(gain);gain.connect(ctx.destination);osc.start();osc.stop(ctx.currentTime+.26);osc.onended=()=>void ctx.close();}catch{}},[]);
