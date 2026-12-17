@@ -962,6 +962,31 @@ Deno.serve(async req => {
         data = result;
         break;
       }
+      case "admin.list_business_categories": {
+        requireRole("admin", "employee");
+        const { data: result, error } = await userDb.from("business_categories").select("id,name,slug,description,icon,sort_order,active").order("sort_order").order("name");
+        if (error) fail(error);
+        data = result || [];
+        break;
+      }
+      case "admin.save_business_category": {
+        requireRole("admin", "employee");
+        const p = body.payload || {};
+        const { data: result, error } = await userDb.rpc("admin_upsert_business_category", {
+          p_id: p.id || null, p_name: String(p.name || ""), p_slug: String(p.slug || ""),
+          p_description: p.description || null, p_icon: p.icon || null, p_sort_order: Number(p.sort_order || 0)
+        });
+        if (error) fail(error);
+        data = result;
+        break;
+      }
+      case "admin.set_business_category_status": {
+        requireRole("admin", "employee");
+        const { error } = await userDb.rpc("admin_set_business_category_status", { p_id: body.category_id, p_active: body.active === true });
+        if (error) fail(error);
+        data = { success: true };
+        break;
+      }
       case "admin.review_application": {
         requireRole("admin", "employee");
         const { data: result, error } = await userDb.rpc("admin_review_professional_application", {
