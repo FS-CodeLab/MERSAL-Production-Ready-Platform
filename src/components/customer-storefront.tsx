@@ -13,7 +13,8 @@ export function CustomerStorefront({products,zones,deliveryPrices}:{products:Pro
  const [cart,setCart]=useState<Record<string,CartLine>>({});
  const [toZone,setToZone]=useState("");
  const [address,setAddress]=useState("");
- const [notes,setNotes]=useState("");\n const [couponCode,setCouponCode]=useState("");
+ const [notes,setNotes]=useState("");
+ const [couponCode,setCouponCode]=useState("");
  const [busy,setBusy]=useState(false);
  const [error,setError]=useState("");
  const [notice,setNotice]=useState("");
