@@ -26,6 +26,17 @@ async function encryptProviderSecret(secret: string): Promise<string> {
 
 const fail = (e: any): never => { throw new Error(e?.message || "تعذر تنفيذ العملية"); };
 
+async function sendUserPush(userId:string,title:string,message:string,urlPath="/") {
+  const appUrl=Deno.env.get("MERSAL_APP_URL");
+  const secret=Deno.env.get("MERSAL_PUSH_INTERNAL_SECRET");
+  if(!appUrl||!secret)return;
+  try {
+    const endpoint=new URL("/api/push/send",appUrl).toString();
+    const response=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+secret},body:JSON.stringify({user_id:userId,title,body:message,url:urlPath})});
+    if(!response.ok)console.error("Mersal push delivery failed",response.status,await response.text());
+  } catch(error) { console.error("Mersal push delivery error",error); }
+}
+
 Deno.serve(async req => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return out({ error: "Method not allowed" }, 405);
@@ -267,6 +278,12 @@ Deno.serve(async req => {
           p_order_id: body.order_id, p_new_status: body.status, p_note: body.note || null
         });
         if (error) fail(error);
+        const {data:changedOrder}=await admin.from("orders").select("citizen_id,captain_id,business_id,status").eq("id",body.order_id).maybeSingle();
+        if(changedOrder){
+          const recipients=[...new Set([changedOrder.citizen_id,changedOrder.captain_id,changedOrder.business_id].filter((x:any)=>typeof x==="string"))] as string[];
+          const statusLabel=String(body.status||"تم تحديث الطلب");
+          await Promise.all(recipients.map(id=>sendUserPush(id,"تحديث طلب مِرسال","تم تحديث حالة الطلب: "+statusLabel,"/orders")));
+        }
         data = result;
         break;
       }
@@ -347,6 +364,8 @@ Deno.serve(async req => {
           p_note: body.note || null,p_expected_recipient_id:String(body.expected_recipient_id||"")
         });
         if (error) fail(error);
+        const {data:transferRow}=await admin.from("wallet_transfers").select("recipient_user_id").eq("id",result).maybeSingle();
+        if(transferRow?.recipient_user_id)await sendUserPush(transferRow.recipient_user_id,"تحويل وارد إلى محفظتك","تم استلام تحويل داخلي جديد في محفظتك.","/wallet");
         data = result;
         break;
       }
@@ -359,6 +378,7 @@ Deno.serve(async req => {
           p_until: body.until || null
         });
         if (error) fail(error);
+        await sendUserPush(String(body.user_id||""),"تحديث حالة حسابك","تم تحديث حالة حسابك في مِرسال: "+String(body.status||""),"/");
         data = { event_id: result };
         break;
       }
@@ -383,6 +403,8 @@ Deno.serve(async req => {
           : { p_request_id: body.request_id, p_reason: String(body.reason || "") };
         const { data: result, error } = await userDb.rpc(rpc, args);
         if (error) fail(error);
+        const {data:topup}=await admin.from("topup_requests").select("user_id").eq("id",body.request_id).maybeSingle();
+        if(topup?.user_id)await sendUserPush(topup.user_id,"تحديث طلب شحن المحفظة",approved?"تم اعتماد طلب شحن محفظتك.":"تم رفض طلب شحن المحفظة. راجع التفاصيل من حسابك.","/wallet");
         data = result;
         break;
       }
@@ -682,6 +704,8 @@ Deno.serve(async req => {
           p_provider_reference: body.provider_reference || null, p_reason: body.reason || null
         });
         if (error) fail(error);
+        const {data:withdrawal}=await admin.from("withdrawal_requests").select("user_id").eq("id",body.request_id).maybeSingle();
+        if(withdrawal?.user_id)await sendUserPush(withdrawal.user_id,"تحديث طلب السحب",body.paid===true?"تم اعتماد صرف طلب السحب.":"تم تحديث طلب السحب الخاص بك.","/wallet");
         data = result;
         break;
       }
