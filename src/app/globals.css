@@ -90,3 +90,10 @@
 .reversal-confirm div{display:flex;gap:8px;flex-wrap:wrap}
 .reversal-confirm button{border:1px solid #c7a96b;background:#14243d;color:#fff;border-radius:8px;padding:8px 12px;font-size:11px;font-weight:700}
 .reversal-confirm button+button{background:#fff;color:#6f572d}
+
+.device-permission-card{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;border:1px solid rgba(198,169,111,.28);background:linear-gradient(135deg,rgba(17,34,57,.97),rgba(29,48,72,.94));color:#f8f4e9}
+.device-permission-card h3{margin:5px 0;color:#f7e7c3;font-size:15px}
+.device-permission-card .muted,.device-permission-card .form-hint{color:#d4dbea;font-size:12px;line-height:1.8}
+.device-permission-card .eyebrow{color:#d8bd83}
+.device-permission-card small{display:block;color:#e8d9b6;margin-top:7px}
+.permission-actions{display:flex;gap:8px;flex-wrap:wrap}
