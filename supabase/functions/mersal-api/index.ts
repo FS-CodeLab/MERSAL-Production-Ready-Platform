@@ -312,9 +312,12 @@ Deno.serve(async req => {
         });
         if (error) fail(error);
         data = result;
-        const {data:adminRows,error:adminRowsError}=await admin.from("user_roles").select("user_id").in("role",["admin","employee"]);
-        if(adminRowsError)fail(adminRowsError);
-        const recipients=[...new Set((adminRows||[]).map((x:any)=>x.user_id))];
+        const [adminRows,financeRows]=await Promise.all([
+          admin.from("user_roles").select("user_id").eq("role","admin"),
+          admin.from("employee_permission_grants").select("user_id").eq("permission_key","finance.approve").eq("active",true)
+        ]);
+        if(adminRows.error)fail(adminRows.error);if(financeRows.error)fail(financeRows.error);
+        const recipients=[...new Set([...(adminRows.data||[]).map((x:any)=>x.user_id),...(financeRows.data||[]).map((x:any)=>x.user_id)])];
         await Promise.all(recipients.map(async (id:string)=>{const message="وصل طلب شحن جديد بقيمة "+Number(body.amount).toFixed(2)+" شيكل. افتح مركز المدفوعات لمراجعة الإيصال.";await createUserNotification(id,"طلب شحن محفظة جديد",message,"wallet_topup","/admin/payments");await sendUserPush(id,"طلب شحن محفظة جديد",message,"/admin/payments");}));
         break;
       }
