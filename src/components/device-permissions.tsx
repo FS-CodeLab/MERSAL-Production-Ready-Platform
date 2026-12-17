@@ -1,5 +1,5 @@
 "use client";
-import {useState} from "react";
+import {useEffect,useState} from "react";
 function base64ToBytes(value:string){
   const padding="=".repeat((4-value.length%4)%4);
   const raw=atob((value+padding).replace(/-/g,"+").replace(/_/g,"/"));
@@ -7,6 +7,7 @@ function base64ToBytes(value:string){
 }
 export function PushNotificationControl(){
   const [busy,setBusy]=useState(false);const [message,setMessage]=useState("");const [enabled,setEnabled]=useState(false);
+  useEffect(()=>{let active=true;if("serviceWorker" in navigator)navigator.serviceWorker.ready.then(registration=>registration.pushManager.getSubscription()).then(subscription=>{if(active&&subscription)setEnabled(true);}).catch(()=>{});return()=>{active=false;};},[]);
   async function enable(){
     setBusy(true);setMessage("");
     try{
