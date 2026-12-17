@@ -492,3 +492,56 @@ select id,provider_code,display_name,mode,enabled,adapter_status,last_test_at,la
 from public.payment_provider_configs where public.is_admin();
 revoke all on public.payment_provider_configs from anon,authenticated;
 grant select on public.payment_provider_status to authenticated;
+
+
+-- Cover foreign keys for efficient joins and deletes.
+create index if not exists cart_items_product_fk_idx on public.cart_items(product_id);
+create index if not exists cart_items_variant_fk_idx on public.cart_items(variant_id);
+create index if not exists cart_sessions_business_fk_idx on public.cart_sessions(business_id);
+create index if not exists coupon_redemptions_coupon_fk_idx on public.coupon_redemptions(coupon_id);
+create index if not exists coupon_redemptions_user_fk_idx on public.coupon_redemptions(user_id);
+create index if not exists coupons_created_by_fk_idx on public.coupons(created_by);
+create index if not exists document_review_events_actor_fk_idx on public.document_review_events(actor_user_id);
+create index if not exists document_review_events_document_fk_idx on public.document_review_events(document_id);
+create index if not exists fee_rules_created_by_fk_idx on public.fee_rules(created_by);
+create index if not exists idempotency_records_user_fk_idx on public.idempotency_records(user_id);
+create index if not exists inventory_movements_actor_fk_idx on public.inventory_movements(actor_user_id);
+create index if not exists inventory_movements_variant_fk_idx on public.inventory_movements(variant_id);
+create index if not exists notification_outbox_user_fk_idx on public.notification_outbox(user_id);
+create index if not exists order_items_product_fk_idx on public.order_items(product_id);
+create index if not exists order_items_variant_fk_idx on public.order_items(variant_id);
+create index if not exists payment_transactions_order_fk_idx on public.payment_transactions(order_id);
+create index if not exists product_images_product_fk_idx on public.product_images(product_id);
+create index if not exists settlement_lines_journal_fk_idx on public.settlement_lines(journal_entry_id);
+create index if not exists settlement_lines_settlement_fk_idx on public.settlement_lines(settlement_id);
+create index if not exists settlement_lines_wallet_tx_fk_idx on public.settlement_lines(wallet_transaction_id);
+create index if not exists subscription_payments_subscription_fk_idx on public.subscription_payments(subscription_id);
+create index if not exists subscription_payments_user_fk_idx on public.subscription_payments(user_id);
+create index if not exists subscriptions_plan_fk_idx on public.subscriptions(plan_id);
+create index if not exists user_documents_reviewed_by_fk_idx on public.user_documents(reviewed_by);
+
+-- Split catalog read and write policies to avoid overlapping permissive SELECT policies.
+drop policy if exists product_categories_owner_write on public.product_categories;
+create policy product_categories_owner_insert on public.product_categories for insert to authenticated
+with check(business_id=(select auth.uid()) or (select public.is_admin()));
+create policy product_categories_owner_update on public.product_categories for update to authenticated
+using(business_id=(select auth.uid()) or (select public.is_admin()))
+with check(business_id=(select auth.uid()) or (select public.is_admin()));
+create policy product_categories_owner_delete on public.product_categories for delete to authenticated
+using(business_id=(select auth.uid()) or (select public.is_admin()));
+drop policy if exists product_variants_owner_write on public.product_variants;
+create policy product_variants_owner_insert on public.product_variants for insert to authenticated
+with check(exists(select 1 from public.business_products p where p.id=product_id and p.business_id=(select auth.uid())) or (select public.is_admin()));
+create policy product_variants_owner_update on public.product_variants for update to authenticated
+using(exists(select 1 from public.business_products p where p.id=product_id and p.business_id=(select auth.uid())) or (select public.is_admin()))
+with check(exists(select 1 from public.business_products p where p.id=product_id and p.business_id=(select auth.uid())) or (select public.is_admin()));
+create policy product_variants_owner_delete on public.product_variants for delete to authenticated
+using(exists(select 1 from public.business_products p where p.id=product_id and p.business_id=(select auth.uid())) or (select public.is_admin()));
+drop policy if exists product_images_owner_write on public.product_images;
+create policy product_images_owner_insert on public.product_images for insert to authenticated
+with check(exists(select 1 from public.business_products p where p.id=product_id and p.business_id=(select auth.uid())) or (select public.is_admin()));
+create policy product_images_owner_update on public.product_images for update to authenticated
+using(exists(select 1 from public.business_products p where p.id=product_id and p.business_id=(select auth.uid())) or (select public.is_admin()))
+with check(exists(select 1 from public.business_products p where p.id=product_id and p.business_id=(select auth.uid())) or (select public.is_admin()));
+create policy product_images_owner_delete on public.product_images for delete to authenticated
+using(exists(select 1 from public.business_products p where p.id=product_id and p.business_id=(select auth.uid())) or (select public.is_admin()));
