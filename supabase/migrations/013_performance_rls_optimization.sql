@@ -74,3 +74,11 @@ drop policy if exists zones_read on public.delivery_zones;
 drop policy if exists delivery_zones_public_active_read on public.delivery_zones;
 create policy delivery_zones_anon_active_read on public.delivery_zones for select to anon using(active=true);
 create policy delivery_zones_authenticated_read on public.delivery_zones for select to authenticated using(active=true or (select public.is_admin()));
+
+create or replace function public.mersal_prevent_ledger_mutation()
+returns trigger language plpgsql set search_path=public as $$
+begin
+ raise exception 'السجلات المحاسبية غير قابلة للتعديل أو الحذف؛ استخدم قيداً عكسياً موثقاً';
+end;
+$$;
+revoke all on function public.mersal_prevent_ledger_mutation() from public,anon,authenticated;
