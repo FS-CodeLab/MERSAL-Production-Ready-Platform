@@ -247,6 +247,7 @@ Deno.serve(async req => {
             wallets: (allWalletsResult.data || []).filter((w:any)=>w.owner_id===p.id),
             wallet: (allWalletsResult.data || []).find((w:any)=>w.owner_id===p.id && w.wallet_type==="citizen") || null
           }));
+          topups = topups.map((item:any)=>{const profile=(profilesResult.data||[]).find((p:any)=>p.id===item.user_id);return {...item,full_name:profile?.full_name||"مواطن",phone:profile?.phone||null};});
         }
 
         const { data: settingRows, error: settingsError } = await admin.from("platform_settings")
