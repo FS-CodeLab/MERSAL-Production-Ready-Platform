@@ -69,3 +69,6 @@ The current branch includes the portal foundation, account controls, payout swit
 6. Order/payment event hooks must call the push delivery service when the transactional checkout/order workflow is completed; this is not a substitute for wiring and testing each business event.
 
 Location sharing is opt-in. The address module requests geolocation only after the user taps the button, stores the latest point with a 24-hour expiry, and allows immediate revocation. A PWA cannot guarantee continuous background GPS tracking after the app is closed; use a native app if continuous background tracking is a hard requirement.
+
+7. Set Supabase Edge Function secrets `MERSAL_APP_URL` (the deployed HTTPS origin) and `MERSAL_PUSH_INTERNAL_SECRET` (a long random secret matching the Vercel server environment). This authenticated internal channel dispatches order-status, wallet-transfer, top-up, withdrawal, and account-status alerts to subscribed devices.
+8. Configure Vercel server-side `SUPABASE_SERVICE_ROLE_KEY`, `VAPID_PRIVATE_KEY`, and `MERSAL_PUSH_INTERNAL_SECRET`; only the VAPID public key may be exposed as `NEXT_PUBLIC_VAPID_PUBLIC_KEY`.
