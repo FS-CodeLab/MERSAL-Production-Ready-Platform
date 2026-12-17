@@ -96,7 +96,7 @@ Deno.serve(async req => {
         let paymentMethods: any[] = [];
         let zones: any[] = [], deliveryPrices: any[] = [];
         if (primaryRole === "citizen") {
-          const { data: p, error: productError } = await admin.from("business_products").select("id,business_id,name,description,category,price,image_path,business_profiles(business_name)").eq("active", true).order("created_at", { ascending: false }).limit(100);
+          const { data: p, error: productError } = await admin.from("business_products").select("id,business_id,name,description,category,price,image_path,business_profiles!inner(business_name,accepting_orders,service_paused)").eq("active", true).eq("business_profiles.accepting_orders", true).eq("business_profiles.service_paused", false).order("created_at", { ascending: false }).limit(100);
           if (productError) fail(productError);
           products = p || [];
           const { data: methods, error: methodsError } = await admin.from("payment_methods")
@@ -113,6 +113,14 @@ Deno.serve(async req => {
         if (zonesResult.error) fail(zonesResult.error);
         if (pricesResult.error) fail(pricesResult.error);
         zones = zonesResult.data || [];
+        if (primaryRole === "citizen" && zones.length) {
+          const availability = await Promise.all(zones.map(async (zone:any) => {
+            const { data: open, error } = await admin.rpc("mersal_zone_is_open", { p_zone_id: zone.id });
+            if (error) fail(error);
+            return open === true;
+          }));
+          zones = zones.filter((_:any,index:number) => availability[index]);
+        }
         deliveryPrices = pricesResult.data || [];
 
         let stats = { users: 0, orders: 0 };
@@ -181,6 +189,9 @@ Deno.serve(async req => {
       }
       case "citizen.submit_topup": {
         requireRole("citizen");
+        const { data: topupSetting, error: topupSettingError } = await admin.from("platform_settings").select("setting_value").eq("setting_key","manual_topups_enabled").maybeSingle();
+        if (topupSettingError) fail(topupSettingError);
+        if (topupSetting?.setting_value === false) throw new Error("طلبات شحن المحافظ متوقفة مؤقتًا من الإدارة.");
         const { data: result, error } = await userDb.rpc("submit_manual_topup", {
           p_amount: Number(body.amount), p_method_id: body.method_id || null,
           p_receipt_path: String(body.receipt_path || ""), p_reference: body.reference || null
