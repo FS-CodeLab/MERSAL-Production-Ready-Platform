@@ -9,6 +9,8 @@ import { PaymentProvidersAdmin } from "@/components/payment-providers-admin";
 import { CustomerStorefront } from "@/components/customer-storefront";
 
 type Row = Record<string, unknown> & { business_profiles?: { business_name?: string } };
+type StorefrontProduct = {id:string;business_id:string;name:string;description:string|null;category:string|null;price:number;customer_price:number;merchant_markup:number;business_profiles:{business_name:string;zone_id:string|null}};
+type DeliveryPrice = {from_zone:string;to_zone:string;price:number;minimum_fee:number;active:boolean};
 type ManagedUser = {
  id:string;full_name:string;phone:string|null;email:string|null;roles:string[];
  account_status:"active"|"warned"|"suspended";account_status_reason:string|null;account_status_until:string|null;
@@ -56,7 +58,7 @@ export async function ModulePage({module}:{module:string}){
  {data.profile?.account_status==="suspended"&&<div className="account-notice account-notice-danger"><b>حسابك موقوف مؤقتًا</b><span>{data.profile.account_status_reason||"تم تعليق العمليات على حسابك."}</span></div>}
  <div className="page-intro"><span className="eyebrow">خدمات مِرسال</span><h2>{c.title}</h2><p>{c.description}</p></div>
  {module==="addresses"&&<LocationShareControl/>}\n {module==="settings"&&data.roles?.includes("admin")&&<><OperationalSettingsPanel settings={data.operational_settings||{}} zones={data.zones||[]}/><MerchantOperationsPanel businesses={data.businesses||[]} zones={data.zones||[]}/></>}
- {module==="discover"&&data.roles?.includes("citizen")&&<CustomerStorefront products={data.products as any[]||[]} zones={data.zones||[]} deliveryPrices={data.delivery_prices as any[]||[]}/>}
+ {module==="discover"&&data.roles?.includes("citizen")&&<CustomerStorefront products={(data.products||[]) as unknown as StorefrontProduct[]} zones={data.zones||[]} deliveryPrices={(data.delivery_prices||[]) as unknown as DeliveryPrice[]}/>}
  {module==="users"&&data.roles?.includes("admin")&&<AdminAccountControls users={data.users||[]}/>}
  {module==="accounting"&&data.roles?.includes("admin")&&<><TreasuryStatementButton/><AdminWalletReversalPanel users={data.users||[]}/></>}
  {module==="products"&&data.roles?.includes("business")&&<ProductForm/>}
