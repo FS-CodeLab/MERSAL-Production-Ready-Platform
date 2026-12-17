@@ -5,6 +5,7 @@ import { OperationalSettingsPanel,MerchantOperationsPanel } from "@/components/o
 import { AdminAccountControls,AdminWalletReversalPanel } from "@/components/admin-finance-controls";
 import { WalletStatementButton,TreasuryStatementButton } from "@/components/wallet-statement";
 import { PushNotificationControl,LocationShareControl } from "@/components/device-permissions";
+import { PaymentProvidersAdmin } from "@/components/payment-providers-admin";
 
 type Row = Record<string, unknown> & { business_profiles?: { business_name?: string } };
 type ManagedUser = {
@@ -60,6 +61,7 @@ export async function ModulePage({module}:{module:string}){
  {module==="wallet"&&<><div className="metric-card"><span className="metric-label">الرصيد المتاح</span><strong>{data.wallet?new Intl.NumberFormat("ar-PS",{style:"currency",currency:data.wallet.currency||"ILS"}).format(data.wallet.balance):"لا توجد محفظة مرتبطة بهذا الدور"}</strong></div>{data.wallet&&<WalletStatementButton walletId={data.wallet.id} label="تنزيل كشف حساب المحفظة"/>}<WalletTransferForm/>{(data.roles||[]).some(r=>["captain","business"].includes(r))&&<WithdrawalForm/>}</>}
  {module==="orders"&&<OrderStatusForm/>}
  {module==="businesses"&&<AdminReviewQueue items={data.applications||[]} kind="application"/>}
+ {module==="payments"&&data.roles?.includes("admin")&&<PaymentProvidersAdmin initialMethods={(data.admin_payment_methods||[]) as Array<{id:string;name:string;account_name:string;account_number:string;instructions:string;active:boolean}>}/>}
  {module==="payments"&&<div className="panel-card"><h3>طلبات الشحن والسحب</h3><p className="muted">مراجعة الطلبات المالية متاحة من مركز الإدارة بعد تحميل بيانات الطلبات المعلقة.</p><AdminReviewQueue items={data.topups||[]} kind="topup"/><AdminReviewQueue items={data.withdrawals||[]} kind="withdrawal"/></div>}
  {rows.length>0?<div className="table-wrap"><table><thead><tr>{c.headers.map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>{rows.map((r,i)=><tr key={String(r.id||i)}>{module==="discover"?<><td>{String(r.name||"—")}</td><td>{String(r.business_profiles?.business_name||"—")}</td><td>{String(r.category||"—")}</td><td><b>{new Intl.NumberFormat("ar-PS",{style:"currency",currency:"ILS"}).format(Number(r.customer_price??r.price??0))}</b>{Number(r.merchant_markup||0)>0&&<small className="catalog-price-note">سعر المتجر {Number(r.price).toFixed(2)} + رسوم مِرسال {Number(r.merchant_markup).toFixed(2)}</small>}</td></>:<><td>{String(r.name||r.description||r.id||"—")}</td><td>{String(r.status||r.category||r.kind||"—")}</td><td>{String(r.total??r.price??r.amount??"—")}</td><td>{String(r.created_at||r.active||"—")}</td></>}</tr>)}</tbody></table></div>:<div className="panel-card"><h3>بيانات الوحدة</h3><p className="muted">{module==="products"?"أضف منتجاتك من النموذج أعلاه.":module==="wallet"?"تظهر الحركات هنا عند توفرها في حسابك.":"لا توجد سجلات لعرضها حاليًا، أو أن الوحدة تحتاج استكمال الربط بعد تدقيق قاعدة البيانات."}</p></div>}
  </div>;
