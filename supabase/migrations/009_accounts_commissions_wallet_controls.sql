@@ -155,10 +155,29 @@ grant execute on function public.admin_set_account_status(uuid,text,text,timesta
 
 -- Admin-only reverse debit from a citizen wallet into the Mersal company wallet.
 -- Both balances and both transaction records change in one database transaction.
+create table if not exists public.wallet_reversal_requests (
+  request_key uuid primary key,
+  wallet_id uuid not null references public.wallets(id),
+  citizen_id uuid not null references auth.users(id),
+  amount numeric(14,2) not null check(amount>0),
+  currency text not null,
+  reason text not null,
+  actor_user_id uuid not null references auth.users(id),
+  wallet_transaction_id uuid references public.wallet_transactions(id),
+  company_transaction_id uuid references public.platform_account_transactions(id),
+  created_at timestamptz not null default now()
+);
+alter table public.wallet_reversal_requests enable row level security;
+drop policy if exists wallet_reversal_requests_admin_read on public.wallet_reversal_requests;
+create policy wallet_reversal_requests_admin_read on public.wallet_reversal_requests
+  for select to authenticated using (public.is_admin());
+
+-- Idempotency key prevents duplicate deductions if the client retries after a timeout.
 create or replace function public.mersal_admin_reverse_citizen_wallet(
   p_wallet_id uuid,
   p_amount numeric,
-  p_reason text
+  p_reason text,
+  p_request_key uuid
 )
 returns jsonb
 language plpgsql
@@ -168,9 +187,11 @@ as $$
 declare
   v_wallet public.wallets;
   v_company public.platform_accounts;
+  v_existing public.wallet_reversal_requests;
   v_wallet_tx uuid;
   v_company_tx uuid;
   v_amount numeric(14,2);
+  v_rows integer;
 begin
   if auth.uid() is null or not exists (
     select 1 from public.user_roles where user_id = auth.uid() and role = 'admin'
@@ -178,11 +199,30 @@ begin
   v_amount := round(p_amount,2);
   if v_amount is null or v_amount <= 0 then raise exception 'المبلغ يجب أن يكون أكبر من صفر'; end if;
   if nullif(trim(p_reason),'') is null then raise exception 'سبب العملية العكسية مطلوب'; end if;
+  if p_request_key is null then raise exception 'مفتاح العملية مطلوب لمنع التكرار'; end if;
 
   select * into v_wallet from public.wallets where id = p_wallet_id for update;
   if not found or v_wallet.wallet_type <> 'citizen' then raise exception 'محفظة المواطن غير موجودة'; end if;
-  if v_wallet.balance < v_amount then raise exception 'الرصيد المتاح أقل من المبلغ المطلوب'; end if;
 
+  insert into public.wallet_reversal_requests(request_key,wallet_id,citizen_id,amount,currency,reason,actor_user_id)
+  values(p_request_key,v_wallet.id,v_wallet.owner_id,v_amount,v_wallet.currency,left(trim(p_reason),500),auth.uid())
+  on conflict(request_key) do nothing;
+  get diagnostics v_rows = row_count;
+  if v_rows = 0 then
+    select * into v_existing from public.wallet_reversal_requests where request_key=p_request_key;
+    if v_existing.actor_user_id <> auth.uid()
+       or v_existing.wallet_id <> p_wallet_id
+       or v_existing.amount <> v_amount then
+      raise exception 'مفتاح العملية مستخدم لطلب مختلف';
+    end if;
+    return jsonb_build_object(
+      'wallet_transaction_id',v_existing.wallet_transaction_id,
+      'company_transaction_id',v_existing.company_transaction_id,
+      'amount',v_existing.amount,'currency',v_existing.currency,'duplicate',true
+    );
+  end if;
+
+  if v_wallet.balance < v_amount then raise exception 'الرصيد المتاح أقل من المبلغ المطلوب'; end if;
   select * into v_company from public.platform_accounts
     where account_code = 'company_wallet' and currency = v_wallet.currency and active = true for update;
   if not found then raise exception 'حساب مِرسال الرئيسي غير مهيأ لهذه العملة'; end if;
@@ -191,19 +231,24 @@ begin
   update public.platform_accounts set balance = balance + v_amount, updated_at = now()
     where id = v_company.id;
 
-  insert into public.wallet_transactions(wallet_id,amount,direction,kind,reference_id,description)
-  values(v_wallet.id,v_amount,'debit','admin_wallet_reversal',null,left(trim(p_reason),500))
+  insert into public.wallet_transactions(wallet_id,amount,direction,kind,description)
+  values(v_wallet.id,v_amount,'debit','admin_wallet_reversal',left(trim(p_reason),500))
   returning id into v_wallet_tx;
 
   insert into public.platform_account_transactions(platform_account_id,amount,direction,kind,reference_id,description,actor_user_id)
   values(v_company.id,v_amount,'credit','citizen_wallet_reversal',v_wallet_tx,left(trim(p_reason),500),auth.uid())
   returning id into v_company_tx;
 
+  update public.wallet_reversal_requests set
+    wallet_transaction_id=v_wallet_tx,company_transaction_id=v_company_tx
+  where request_key=p_request_key;
+
   insert into public.audit_logs(user_id,action,details)
   values(auth.uid(),'admin.citizen_wallet_reversal',jsonb_build_object(
     'citizen_id',v_wallet.owner_id,'wallet_id',v_wallet.id,'amount',v_amount,
     'currency',v_wallet.currency,'wallet_transaction_id',v_wallet_tx,
-    'company_transaction_id',v_company_tx,'reason',left(trim(p_reason),500)
+    'company_transaction_id',v_company_tx,'reason',left(trim(p_reason),500),
+    'request_key',p_request_key
   ));
 
   return jsonb_build_object(
@@ -211,16 +256,13 @@ begin
     'company_transaction_id',v_company_tx,
     'citizen_balance',v_wallet.balance-v_amount,
     'company_balance',v_company.balance+v_amount,
-    'amount',v_amount,
-    'currency',v_wallet.currency
+    'amount',v_amount,'currency',v_wallet.currency,'duplicate',false
   );
 end;
 $$;
-revoke all on function public.mersal_admin_reverse_citizen_wallet(uuid,numeric,text) from public;
-grant execute on function public.mersal_admin_reverse_citizen_wallet(uuid,numeric,text) to authenticated, service_role;
+revoke all on function public.mersal_admin_reverse_citizen_wallet(uuid,numeric,text,uuid) from public;
+grant execute on function public.mersal_admin_reverse_citizen_wallet(uuid,numeric,text,uuid) to authenticated, service_role;
 
--- The external payout switch affects withdrawals to outside providers only.
--- Internal wallet transfers remain a separate Mersal-only operation.
 create or replace function public.request_withdrawal(p_amount numeric,p_provider text,p_destination text)
 returns uuid
 language plpgsql
