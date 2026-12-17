@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ReactNode } from "react";
-import { LayoutDashboard, ShoppingBag, Package, Wallet, Users, Settings, Truck, Store, ReceiptText, CreditCard, Headset, ShieldCheck, Bell, UserCircle, FileText } from "lucide-react";
+import { LayoutDashboard, ShoppingBag, Package, Wallet, Users, Settings, Truck, Store, ReceiptText, Tags, CreditCard, Headset, ShieldCheck, Bell, UserCircle, FileText } from "lucide-react";
 import { SignOutButton } from "@/components/sign-out";
 import type { AppRole, SessionContext } from "@/lib/auth";
 
