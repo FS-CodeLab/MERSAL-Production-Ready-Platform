@@ -108,7 +108,7 @@ end $$;
 alter table public.withdrawal_requests add column if not exists wallet_id uuid references public.wallets(id);
 
 create or replace function public.request_withdrawal(p_amount numeric,p_provider text,p_destination text)
-returns uuid language plpgsql security definer set search_path=public as $
+returns uuid language plpgsql security definer set search_path=public as $$
 declare w public.wallets; v_type public.app_role; v_id uuid;
 begin
  if auth.uid() is null or p_amount is null or p_amount<=0 or nullif(trim(p_provider),'') is null or nullif(trim(p_destination),'') is null then raise exception 'invalid withdrawal request'; end if;
@@ -120,7 +120,7 @@ begin
  insert into public.wallet_transactions(wallet_id,amount,direction,kind,description) values(w.id,p_amount,'debit','withdrawal_hold','حجز مبلغ طلب سحب');
  insert into public.withdrawal_requests(user_id,wallet_id,amount,provider,destination) values(auth.uid(),w.id,p_amount,trim(p_provider),trim(p_destination)) returning id into v_id;
  return v_id;
-end $;
+end $$;
 
 create table if not exists public.wallet_transfers (
  id uuid primary key default gen_random_uuid(),
