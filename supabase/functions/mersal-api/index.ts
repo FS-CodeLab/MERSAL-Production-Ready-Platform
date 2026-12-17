@@ -102,7 +102,7 @@ Deno.serve(async req => {
         }
 
         let ordersQuery = admin.from("orders")
-          .select("id,citizen_id,business_id,captain_id,delivery_fee,items_total,total,captain_due,captain_earning,order_number,status,delivery_address,notes,created_at,delivered_at")
+          .select("id,citizen_id,business_id,captain_id,delivery_fee,items_total,total,merchant_due,captain_due,captain_earning,order_number,status,payment_method,payment_status,settled_at,delivery_address,notes,created_at,delivered_at")
           .order("created_at", { ascending: false }).limit(30);
         if (primaryRole === "citizen") ordersQuery = ordersQuery.eq("citizen_id", user.id);
         else if (primaryRole === "captain") ordersQuery = ordersQuery.eq("captain_id", user.id);
@@ -352,8 +352,12 @@ Deno.serve(async req => {
       }
       case "professional.update_order_status": {
         requireRole("captain", "business", "admin", "employee");
+        if(body.status==="delivered" && body.cash_collected_confirmed!==true) {
+          throw new Error("يجب تأكيد استلام المبلغ النقدي كاملاً قبل إغلاق الطلب");
+        }
         const { data: result, error } = await userDb.rpc("update_order_status_secure", {
-          p_order_id: body.order_id, p_new_status: body.status, p_note: body.note || null
+          p_order_id: body.order_id, p_new_status: body.status,
+          p_note: body.status==="delivered" ? "cash_collected_confirmed" : (body.note || null)
         });
         if (error) fail(error);
         const {data:changedOrder}=await admin.from("orders").select("citizen_id,captain_id,business_id,status").eq("id",body.order_id).maybeSingle();
