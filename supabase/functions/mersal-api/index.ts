@@ -966,10 +966,11 @@ Deno.serve(async req => {
       }
       case "admin.assign_captain": {
         requireRole("admin", "employee");
-        const { data: result, error } = await admin.rpc("assign_order_secure", {
+        const { data: result, error } = await userDb.rpc("assign_order_secure", {
           p_order_id: body.order_id, p_captain_id: body.captain_id, p_actor_id: user.id
         });
         if (error) fail(error);
+        await sendUserPush(String(body.captain_id),"مهمة توصيل جديدة","تم إسناد طلب توصيل جديد إليك. افتح بوابة الكابتن لمراجعة التفاصيل.","/portal/captain");
         data = result;
         break;
       }
