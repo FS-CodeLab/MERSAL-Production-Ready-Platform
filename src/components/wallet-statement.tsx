@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Image from "next/image";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 
 type StatementData = {
@@ -73,7 +74,7 @@ export function WalletStatementButton({walletId,userId,walletType,label="إصد�
       <div className="statement-actions"><span className="muted">{statement.total_transactions.toLocaleString("ar-PS")} حركة مسجلة</span><button type="button" className="btn btn-primary" onClick={()=>window.print()}>طباعة / حفظ PDF</button></div>
       <section className="statement-print-root" dir="rtl" lang="ar">
         <header className="statement-brand">
-          <img src="/icons/mersal.svg" alt="شعار مِرسال"/>
+          <Image src="/icons/mersal.svg" alt="شعار مِرسال" width={58} height={58} unoptimized/>
           <div><h1>{statement.brand.name}</h1><p>{statement.brand.slogan}</p></div>
           <div className="statement-stamp">كشف حساب رسمي</div>
         </header>
