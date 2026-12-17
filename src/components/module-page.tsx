@@ -10,6 +10,7 @@ type ManagedUser = {
  id:string;full_name:string;phone:string|null;email:string|null;roles:string[];
  account_status:"active"|"warned"|"suspended";account_status_reason:string|null;account_status_until:string|null;
  wallet:{id:string;balance:number;currency:string}|null;
+ wallets?:Array<{id:string;balance:number;currency:string;wallet_type:string}>;
 };
 type Zone = {id:string;name:string;active:boolean;parent_id:string|null;zone_level:"city"|"area"|"neighborhood"|"street";accepting_orders:boolean;service_paused:boolean;pause_reason?:string|null};
 type Business = {user_id:string;business_name:string;business_type:string;city:string|null;accepting_orders:boolean;service_paused:boolean;pause_reason:string|null};
