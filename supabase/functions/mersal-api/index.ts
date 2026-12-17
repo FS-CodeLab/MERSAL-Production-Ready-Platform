@@ -239,20 +239,23 @@ Deno.serve(async req => {
         requireRole("citizen");
         const items = Array.isArray(body.items) ? body.items : [];
         const {data:result,error}=await userDb.rpc("create_citizen_order_api",{
-          p_business_id:String(body.business_id||""),
-          p_to_zone:String(body.to_zone||""),
-          p_delivery_address:String(body.delivery_address||""),
-          p_notes:String(body.notes||""),
-          p_items:items,
-          p_idempotency_key:String(body.idempotency_key||"")
+          p_business_id:String(body.business_id||""),p_to_zone:String(body.to_zone||""),
+          p_delivery_address:String(body.delivery_address||""),p_notes:String(body.notes||""),
+          p_items:items,p_idempotency_key:String(body.idempotency_key||"")
         });
         if(error)fail(error);
-        const order=result as {order_id:string;order_number:string;total:number;status:string;replayed?:boolean};
-        if(!order.replayed){
-          await sendUserPush(String(body.business_id),"طلب جديد في مِرسال","وصل طلب جديد "+String(order.order_number||"")+" بقيمة "+String(order.total||0)+" شيكل.","/portal/business");
-        }
-        data=order;
-        break;
+        const order=result as {order_number:string;total:number;replayed?:boolean};
+        if(!order.replayed) await sendUserPush(String(body.business_id),"طلب جديد في مِرسال","وصل طلب جديد "+String(order.order_number||"")+" بقيمة "+String(order.total||0)+" شيكل.","/portal/business");
+        data=order;break;
+      }
+      case "citizen.create_multi_business_order": {
+        requireRole("citizen");
+        const orders=Array.isArray(body.orders)?body.orders:[];
+        const {data:result,error}=await userDb.rpc("create_citizen_multi_order_api",{p_orders:orders,p_idempotency_key:String(body.idempotency_key||"")});
+        if(error)fail(error);
+        const created=(result?.orders||[]) as Array<{order_number:string;total:number;replayed?:boolean}>;
+        for(let index=0;index<created.length;index++){if(!created[index].replayed){const businessId=String(orders[index]?.business_id||"");await sendUserPush(businessId,"طلب جديد في مِرسال","وصل طلب جديد "+String(created[index].order_number||"")+" بقيمة "+String(created[index].total||0)+" شيكل.","/portal/business");}}
+        data=result;break;
       }
       case "citizen.submit_topup": {
         requireRole("citizen");
