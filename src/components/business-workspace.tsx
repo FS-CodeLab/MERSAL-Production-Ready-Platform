@@ -24,11 +24,16 @@ export function BusinessWorkspace({businessId,businessName,initialOrders,product
  const activeMessages=useMemo(()=>messages.filter(x=>x.conversation_id===activeConversation).slice().reverse(),[messages,activeConversation]);
  useEffect(()=>{
   const supabase=createSupabaseBrowserClient();
-  const channel=supabase.channel("mersal-business-orders-"+businessId).on("postgres_changes",{event:"INSERT",schema:"public",table:"orders",filter:"business_id=eq."+businessId},payload=>{
+  const channel=supabase.channel("mersal-business-orders-"+businessId).on("postgres_changes",{event:"*",schema:"public",table:"orders",filter:"business_id=eq."+businessId},payload=>{
    const incoming=payload.new as Order;
-   setOrders(old=>[incoming,...old.filter(x=>x.id!==incoming.id)]);
-   setToast("وصل طلب جديد إلى "+businessName);
-   if(sound)beep();
+   if(payload.eventType==="INSERT"){
+    setOrders(old=>[incoming,...old.filter(x=>x.id!==incoming.id)]);
+    setToast("وصل طلب جديد إلى "+businessName);
+    if(sound)beep();
+   }else{
+    setOrders(old=>old.map(x=>x.id===incoming.id?{...x,...incoming}:x));
+    setToast("تم تحديث حالة أحد الطلبات.");
+   }
   }).subscribe(status=>setLive(status==="SUBSCRIBED"));
   return()=>{supabase.removeChannel(channel);};
  },[businessId,businessName,sound]);
