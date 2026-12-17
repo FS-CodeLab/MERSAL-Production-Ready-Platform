@@ -45,6 +45,13 @@ Deno.serve(async req => {
     if (rolesError) fail(rolesError);
     const roleNames = (roles || []).map((x: any) => x.role);
     const body = await req.json();
+    const { data: actorProfile, error: actorProfileError } = await admin.from("profiles")
+      .select("account_status,account_status_reason,account_status_until").eq("id", user.id).single();
+    if (actorProfileError) fail(actorProfileError);
+    if (actorProfile?.account_status === "suspended" && !roleNames.includes("admin")
+        && !["me","dashboard"].includes(String(body.action))) {
+      throw new Error("حسابك موقوف مؤقتًا من إدارة مِرسال. راجع سبب الإيقاف أو تواصل مع الدعم.");
+    }
     const requireRole = (...allowed: string[]) => {
       if (!allowed.some(x => roleNames.includes(x))) throw new Error("لا تملك الصلاحية");
     };
@@ -60,7 +67,7 @@ Deno.serve(async req => {
       }
       case "dashboard": {
         const { data: profile, error: profileError } = await admin.from("profiles")
-          .select("id,full_name,phone,email,created_at").eq("id", user.id).single();
+          .select("id,full_name,phone,email,created_at,account_status,account_status_reason,account_status_until").eq("id", user.id).single();
         if (profileError) fail(profileError);
 
         const primaryRole = ["admin", "employee", "captain", "business", "citizen"]
@@ -124,7 +131,7 @@ Deno.serve(async req => {
         deliveryPrices = pricesResult.data || [];
 
         let stats = { users: 0, orders: 0 };
-        let topups: any[] = [], withdrawals: any[] = [], applications: any[] = [], adminPaymentMethods: any[] = [], businesses: any[] = [];
+        let topups: any[] = [], withdrawals: any[] = [], applications: any[] = [], adminPaymentMethods: any[] = [], businesses: any[] = [], users: any[] = [];
         if (["admin", "employee"].some(role => roleNames.includes(role))) {
           const [usersResult, ordersResult, topupsResult, withdrawalsResult, appsResult, paymentMethodsResult, allZonesResult, allPricesResult, businessesResult] = await Promise.all([
             admin.from("profiles").select("id", { count: "exact", head: true }),
@@ -157,6 +164,19 @@ Deno.serve(async req => {
           zones = allZonesResult.data || [];
           deliveryPrices = allPricesResult.data || [];
           businesses = businessesResult.data || [];
+          const [profilesResult, roleRowsResult, citizenWalletsResult] = await Promise.all([
+            admin.from("profiles").select("id,full_name,phone,email,created_at,account_status,account_status_reason,account_status_until").order("created_at",{ascending:false}).limit(250),
+            admin.from("user_roles").select("user_id,role").limit(1000),
+            admin.from("wallets").select("owner_id,id,balance,currency,wallet_type").eq("wallet_type","citizen").limit(250)
+          ]);
+          if (profilesResult.error) fail(profilesResult.error);
+          if (roleRowsResult.error) fail(roleRowsResult.error);
+          if (citizenWalletsResult.error) fail(citizenWalletsResult.error);
+          users = (profilesResult.data || []).map((p:any) => ({
+            ...p,
+            roles: (roleRowsResult.data || []).filter((r:any)=>r.user_id===p.id).map((r:any)=>r.role),
+            wallet: (citizenWalletsResult.data || []).find((w:any)=>w.owner_id===p.id) || null
+          }));
         }
 
         const { data: settingRows, error: settingsError } = await admin.from("platform_settings")
@@ -185,7 +205,7 @@ Deno.serve(async req => {
         data = {
           profile, roles: roleNames, wallet, transactions, orders: orders || [],
           payment_methods: paymentMethods, professional_status: application?.status || null,
-          application, business, products, stats, topups, withdrawals, applications, admin_payment_methods: adminPaymentMethods, zones, delivery_prices: deliveryPrices, operational_settings: operationalSettings, businesses
+          application, business, products, stats, topups, withdrawals, applications, admin_payment_methods: adminPaymentMethods, zones, delivery_prices: deliveryPrices, operational_settings: operationalSettings, businesses, users
         };
         break;
       }
@@ -240,6 +260,29 @@ Deno.serve(async req => {
         const { data: result, error } = await userDb.rpc("transfer_wallet_by_phone", {
           p_recipient_phone: String(body.phone || ""), p_amount: Number(body.amount),
           p_note: body.note || null
+        });
+        if (error) fail(error);
+        data = result;
+        break;
+      }
+      case "admin.set_account_status": {
+        requireRole("admin");
+        const { data: result, error } = await userDb.rpc("admin_set_account_status", {
+          p_user_id: String(body.user_id || ""),
+          p_status: String(body.status || ""),
+          p_reason: String(body.reason || ""),
+          p_until: body.until || null
+        });
+        if (error) fail(error);
+        data = { event_id: result };
+        break;
+      }
+      case "admin.reverse_citizen_wallet": {
+        requireRole("admin");
+        const { data: result, error } = await userDb.rpc("mersal_admin_reverse_citizen_wallet", {
+          p_wallet_id: String(body.wallet_id || ""),
+          p_amount: Number(body.amount),
+          p_reason: String(body.reason || "")
         });
         if (error) fail(error);
         data = result;
@@ -340,21 +383,36 @@ Deno.serve(async req => {
       }
       case "admin.update_operational_settings": {
         requireRole("admin");
-        const allowed: Record<string,string> = {
-          cash_on_delivery_enabled:"السماح بالدفع النقدي",
-          wallet_payments_enabled:"السماح بالدفع من المحفظة",
-          manual_topups_enabled:"السماح بشحن المحافظ اليدوي",
-          online_payments_enabled:"السماح بالدفع الإلكتروني",
-          platform_orders_enabled:"استقبال الطلبات",
-          maintenance_mode:"وضع الصيانة"
+        const allowed: Record<string,{label:string;type:"boolean"|"number"|"mode"}> = {
+          cash_on_delivery_enabled:{label:"السماح بالدفع النقدي",type:"boolean"},
+          wallet_payments_enabled:{label:"السماح بالدفع من المحفظة",type:"boolean"},
+          manual_topups_enabled:{label:"السماح بشحن المحافظ اليدوي",type:"boolean"},
+          online_payments_enabled:{label:"السماح بالدفع الإلكتروني",type:"boolean"},
+          platform_orders_enabled:{label:"استقبال الطلبات",type:"boolean"},
+          maintenance_mode:{label:"وضع الصيانة",type:"boolean"},
+          external_transfers_enabled:{label:"التحويلات الخارجية",type:"boolean"},
+          merchant_markup_enabled:{label:"رسوم مِرسال على منتجات المتاجر",type:"boolean"},
+          merchant_markup_mode:{label:"طريقة رسوم المنتج",type:"mode"},
+          merchant_markup_value:{label:"قيمة رسوم المنتج",type:"number"},
+          company_commission_percent:{label:"نسبة عمولة الشركة",type:"number"},
+          captain_commission_percent:{label:"نسبة مستحق الكابتن",type:"number"}
         };
         const changes = body.settings;
         if (!changes || typeof changes !== "object" || Array.isArray(changes)) throw new Error("إعدادات غير صالحة");
         const entries = Object.entries(changes);
         if (!entries.length || entries.length > 12) throw new Error("لا توجد إعدادات قابلة للتحديث");
         for (const [key,value] of entries) {
-          if (!Object.prototype.hasOwnProperty.call(allowed,key) || typeof value !== "boolean") throw new Error("إعداد غير مسموح: " + key);
-          if (key === "online_payments_enabled" && value) {
+          const rule = allowed[key];
+          if (!rule) throw new Error("إعداد غير مسموح: " + key);
+          if (rule.type === "boolean" && typeof value !== "boolean") throw new Error("قيمة غير صالحة: " + key);
+          if (rule.type === "mode" && !["fixed","percent"].includes(String(value))) throw new Error("طريقة احتساب غير صالحة");
+          if (rule.type === "number") {
+            const n = Number(value);
+            if (!Number.isFinite(n) || n < 0 || ((key.endsWith("_percent") || (key === "merchant_markup_value" && changes.merchant_markup_mode === "percent")) && n > 100)) {
+              throw new Error("قيمة النسبة أو العمولة خارج النطاق المسموح: " + key);
+            }
+          }
+          if (key === "online_payments_enabled" && value === true) {
             const { data: providers, error } = await admin.from("payment_provider_configs")
               .select("provider_code,enabled,adapter_status,encrypted_secret,endpoint_url,merchant_id")
               .eq("enabled",true);
@@ -364,7 +422,7 @@ Deno.serve(async req => {
             }
           }
           const { error } = await admin.from("platform_settings").upsert({
-            setting_key:key, setting_value:value, description:allowed[key],
+            setting_key:key, setting_value:value, description:allowed[key].label,
             updated_by:user.id, updated_at:new Date().toISOString()
           },{onConflict:"setting_key"});
           if (error) fail(error);
