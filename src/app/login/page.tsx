@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
-import { LoginForm } from "@/components/login-form";
 import { getSessionContext, portalForRoles } from "@/lib/auth";
-export default async function LoginPage(){const session=await getSessionContext();if(session)redirect(portalForRoles(session.roles));return <main className="auth-page" dir="rtl"><section className="auth-card"><div className="auth-brand"><span className="brand-mark">م</span><h1>مِرسال</h1><p>طريقك الأسرع للوصول</p></div><LoginForm/><div className="auth-foot">منصة مِرسال للنقليات والخدمات اللوجستية</div></section></main>}
+import { LoginForm } from "@/components/login-form";
+import Link from "next/link";
+export default async function LoginPage(){const session=await getSessionContext();if(session)redirect(portalForRoles(session.roles));return <main className="auth-page" dir="rtl"><section className="auth-split"><aside className="auth-brand-panel"><span className="brand-mark">م</span><h1>مِرسال</h1><p>طريقك الأسرع للوصول</p><div className="auth-orbit"><span>م</span></div><small>منصة النقل والتوصيل والخدمات اللوجستية</small></aside><div className="auth-form-panel"><span className="eyebrow">أهلًا بك في مِرسال</span><h2>سجّل الدخول إلى حسابك</h2><p className="auth-description">ادخل إلى بوابتك وتابع خدماتك وطلباتك بسهولة.</p><LoginForm/><div className="auth-register-cta">مستخدم جديد؟ <Link href="/register">أنشئ حساب مواطن مجانًا</Link><span> • </span><Link href="/apply">انضم ككابتن أو منشأة</Link></div></div></section></main>}
