@@ -1,0 +1,35 @@
+name: Mersal build and ZIP
+on:
+  push:
+    branches: ["rebuild/three-portals-preserve-db"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - name: Install dependencies
+        run: npm install
+      - name: TypeScript validation
+        run: npm run typecheck
+      - name: ESLint
+        run: npm run lint
+      - name: Production build
+        run: npm run build
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: build-placeholder-only
+      - name: Create source ZIP
+        run: zip -r Mersal-Three-Portals.zip . -x ".git/*" "node_modules/*" ".next/*" ".vercel/*"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Mersal-Three-Portals
+          path: Mersal-Three-Portals.zip
+          if-no-files-found: error
+          retention-days: 30
