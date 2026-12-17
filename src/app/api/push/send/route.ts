@@ -19,7 +19,9 @@ export async function POST(request:Request){
   const title=String(body?.title||"مِرسال");
   const message=String(body?.body||"لديك تحديث جديد في مِرسال.");
   const targetUrl=String(body?.url||"/");
-  if(!userId||title.length>80||message.length>240||!targetUrl.startsWith("/")||targetUrl.startsWith("//"))
+  let safeUrl:URL;
+  try{safeUrl=new URL(targetUrl,"https://mersal.invalid");}catch{return NextResponse.json({error:"رابط الإشعار غير صالح."},{status:400});}
+  if(!userId||title.length>80||message.length>240||safeUrl.origin!=="https://mersal.invalid"||!targetUrl.startsWith("/")||targetUrl.startsWith("//")||targetUrl.includes("\\\\"))
     return NextResponse.json({error:"بيانات الإشعار غير صالحة."},{status:400});
   const supabaseUrl=process.env.NEXT_PUBLIC_SUPABASE_URL;
   const serviceKey=process.env.SUPABASE_SERVICE_ROLE_KEY;
