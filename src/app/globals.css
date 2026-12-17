@@ -197,3 +197,17 @@ body{background:#fff7f0}
 .btn-primary{background:linear-gradient(110deg,#ff861f,#f35d08);color:#fff;box-shadow:0 8px 20px #ff74172b}
 .auth-form input:focus,.application-form input:focus,.application-form select:focus,.application-form textarea:focus{border-color:#ff8a24;box-shadow:0 0 0 3px #ff6b001c}
 @media(max-width:720px){.auth-brand-panel .mersal-auth-logo{width:76px;height:76px}}
+
+/* Mersal motion system — restrained, accessible micro-interactions */
+@keyframes mersal-rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
+@keyframes mersal-glow{0%,100%{box-shadow:0 14px 38px rgba(16,29,50,.16)}50%{box-shadow:0 18px 48px rgba(232,91,11,.2)}}
+@keyframes mersal-orbit{from{transform:rotate(0)}to{transform:rotate(360deg)}}
+.auth-split,.auth-card,.panel-card,.metric-card,.welcome-panel,.quick-card{animation:mersal-rise .55s cubic-bezier(.2,.75,.25,1) both}
+.auth-card,.auth-split{animation:mersal-rise .6s cubic-bezier(.2,.75,.25,1) both,mersal-glow 6s ease-in-out infinite}
+.btn,.icon-button,.nav-link,.quick-card,.review-actions button,.role-chip{transition:transform .22s ease,box-shadow .22s ease,background-color .22s ease,border-color .22s ease,color .22s ease}
+.btn:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 10px 22px rgba(16,29,50,.18)}
+.btn:active:not(:disabled){transform:translateY(0) scale(.985)}
+.auth-orbit span{animation:mersal-orbit 24s linear infinite}
+.auth-form input,.auth-form select,.auth-form textarea{transition:border-color .2s ease,box-shadow .2s ease,transform .2s ease}
+.auth-form input:focus,.auth-form select:focus,.auth-form textarea:focus{transform:translateY(-1px)}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition-duration:.01ms!important}}
