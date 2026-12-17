@@ -59,3 +59,13 @@ comment on table public.platform_settings is 'Operational switches for Mersal. M
 comment on column public.delivery_zones.parent_id is 'Optional parent city/area/neighborhood for hierarchical service coverage.';
 comment on column public.delivery_zones.accepting_orders is 'When false, new orders are blocked for this zone and descendants.';
 comment on column public.delivery_zones.service_paused is 'Emergency/temporary pause without deleting zone history.';
+
+-- Business-level service controls (pause a store without disabling its account or deleting history).
+alter table public.business_profiles
+ add column if not exists accepting_orders boolean not null default true,
+ add column if not exists service_paused boolean not null default false,
+ add column if not exists pause_reason text,
+ add column if not exists updated_at timestamptz not null default now();
+
+create index if not exists business_profiles_operational_idx
+ on public.business_profiles(accepting_orders,service_paused);
