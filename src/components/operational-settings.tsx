@@ -30,7 +30,7 @@ export function OperationalSettingsPanel({settings,zones}:{settings:Settings;zon
  async function updateZone(zone:Zone,patch:Record<string,unknown>){setBusy(zone.id);setError("");setNotice("");try{await action({action:"admin.set_zone_operations",id:zone.id,...patch});setNotice("تم تحديث إعداد المنطقة.");router.refresh();}catch(e){setError(e instanceof Error?e.message:"تعذر تحديث المنطقة.");}finally{setBusy("");}}
  async function saveFinanceSettings(){setBusy("finance");setError("");setNotice("");try{
    const markup=Number(markupValue),company=Number(companyCommission),captain=Number(captainCommission);
-   if(!Number.isFinite(markup)||markup<0||(markupMode==="percent"&&markup>100)||!Number.isFinite(company)||company<0||company>100||!Number.isFinite(captain)||captain<0||captain>100)throw new Error("تحقق من قيم الرسوم والعمولات؛ النسب يجب أن تكون بين 0 و100.");
+   if(!Number.isFinite(markup)||markup<0||(markupMode==="percent"&&markup>100)||!Number.isFinite(company)||company<0||company>100||!Number.isFinite(captain)||captain<0||captain>100)throw new Error("تحقق من قيم الرسوم والعمولات؛ النسب يجب أن تكون بين 0 و100.");\n   if(Math.abs(company+captain-100)>0.01)throw new Error("لا يمكن اعتماد سياسة التوصيل قبل أن يساوي مجموع عمولة الشركة ومستحق الكابتن 100%.");
    await action({action:"admin.update_operational_settings",settings:{merchant_markup_mode:markupMode,merchant_markup_value:markup,company_commission_percent:company,captain_commission_percent:captain}});
    setNotice("تم حفظ سياسة الرسوم والعمولات.");router.refresh();
  }catch(e){setError(e instanceof Error?e.message:"تعذر حفظ سياسة الرسوم.");}finally{setBusy("");}}
@@ -48,7 +48,7 @@ export function OperationalSettingsPanel({settings,zones}:{settings:Settings;zon
      <label>عمولة الشركة (%)<input type="number" min="0" max="100" step="0.01" value={companyCommission} onChange={e=>setCompanyCommission(e.target.value)}/></label>
      <label>نسبة مستحق الكابتن (%)<input type="number" min="0" max="100" step="0.01" value={captainCommission} onChange={e=>setCaptainCommission(e.target.value)}/></label>
     </div>
-    <p className="muted">مثال: سعر المتجر 20 ₪ ورسوم ثابتة 5 ₪ = يظهر للمواطن 25 ₪، ويُسجل 20 ₪ للمتجر و5 ₪ لمِرسال. التوصيل وحصة الكابتن يحسبان في بنود مستقلة عند إتمام الطلب.</p>
+    <p className="muted">يجب أن يكون مجموع عمولة الشركة ومستحق الكابتن 100% قبل استقبال الطلبات. مثال: 20% للشركة و80% للكابتن. رسوم المنتج منفصلة، ولا تُحصّل قبل اعتماد جاهزية التسوية.</p>
     <button type="button" className="btn btn-primary" disabled={!!busy} onClick={saveFinanceSettings}>{busy==="finance"?"جارٍ الحفظ...":"حفظ سياسة الرسوم والعمولات"}</button>
    </div>
   </section>
