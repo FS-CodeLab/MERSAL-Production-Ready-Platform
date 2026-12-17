@@ -10,7 +10,7 @@ const common = [
  {href:"wallet",label:"المحفظة",icon:Wallet}
 ];
 const customer = [...common,{href:"discover",label:"اكتشف المتاجر",icon:Store},{href:"addresses",label:"عناويني",icon:Truck}];
-const operator = [...common,{href:"products",label:"المنتجات والمخزون",icon:Package},{href:"business",label:"إدارة المنشأة",icon:Store},{href:"captain",label:"مهام التوصيل",icon:Truck},{href:"subscriptions",label:"الاشتراكات",icon:Tags}];
+const operator = [...common,{href:"products",label:"المنتجات والمخزون",icon:Package},{href:"business",label:"لوحة المنشأة",icon:Store},{href:"captain",label:"مهام التوصيل",icon:Truck},{href:"subscriptions",label:"الاشتراكات",icon:Tags}];
 const admin = [...common,{href:"users",label:"المستخدمون",icon:Users},{href:"businesses",label:"المنشآت والكباتن",icon:Store},{href:"jobs",label:"طلبات التوظيف",icon:Users},{href:"accounting",label:"المحاسبة",icon:ReceiptText},{href:"payments",label:"مزودو الدفع",icon:CreditCard},{href:"coupons",label:"الكوبونات",icon:Tags},{href:"support",label:"الدعم",icon:Headset},{href:"security",label:"الصلاحيات والتدقيق",icon:ShieldCheck},{href:"settings",label:"الإعدادات",icon:Settings}];
 
 export function PortalShell({kind,session,children}:{kind:"customer"|"portal"|"admin";session:SessionContext;children:ReactNode}) {
