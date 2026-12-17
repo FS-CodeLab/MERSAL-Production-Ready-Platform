@@ -147,14 +147,16 @@ Deno.serve(async req => {
           if (appsResult.error) fail(appsResult.error);
           if (paymentMethodsResult.error) fail(paymentMethodsResult.error);
           if (allZonesResult.error) fail(allZonesResult.error);
-          if (allPricesResult.error) fail(allPricesResult.error);\n          if (businessesResult.error) fail(businessesResult.error);
+          if (allPricesResult.error) fail(allPricesResult.error);
+          if (businessesResult.error) fail(businessesResult.error);
           stats = { users: usersResult.count || 0, orders: ordersResult.count || 0 };
           topups = topupsResult.data || [];
           withdrawals = withdrawalsResult.data || [];
           applications = appsResult.data || [];
           adminPaymentMethods = paymentMethodsResult.data || [];
           zones = allZonesResult.data || [];
-          deliveryPrices = allPricesResult.data || [];\n          businesses = businessesResult.data || [];
+          deliveryPrices = allPricesResult.data || [];
+          businesses = businessesResult.data || [];
         }
 
         const { data: settingRows, error: settingsError } = await admin.from("platform_settings")
