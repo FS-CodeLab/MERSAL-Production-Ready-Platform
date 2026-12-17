@@ -1,5 +1,5 @@
 "use client";
-import { useEffect,useMemo,useState } from "react";
+import { FormEvent,useCallback,useEffect,useMemo,useState } from "react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 type Receivable={captain_id:string;full_name:string;phone:string|null;currency:string;outstanding:number};
 async function api(payload:Record<string,unknown>){const supabase=createSupabaseBrowserClient();const {data,error}=await supabase.functions.invoke("mersal-api",{body:payload});if(error)throw new Error(error.message);if(data?.error)throw new Error(String(data.error));return data?.data;}
@@ -8,9 +8,9 @@ export function CaptainCashRemittanceAdmin(){
  const [rows,setRows]=useState<Receivable[]>([]),[selected,setSelected]=useState(""),[amount,setAmount]=useState(""),[reference,setReference]=useState(""),[notes,setNotes]=useState(""),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
  const current=rows.find(x=>x.captain_id===selected)||rows[0];
  const totals=useMemo(()=>rows.reduce((a,r)=>({...a,[r.currency]:(a[r.currency]||0)+Number(r.outstanding)}),{} as Record<string,number>),[rows]);
- async function load(){setLoading(true);try{const result=await api({action:"admin.list_captain_cash_receivables"});const list=(result||[]) as Receivable[];setRows(list);setSelected(old=>list.some(x=>x.captain_id===old)?old:list[0]?.captain_id||"");}catch(e){setError(e instanceof Error?e.message:"تعذر تحميل الذمم النقدية.");}finally{setLoading(false);}}
+ const load=useCallback(async()=>{setLoading(true);try{const result=await api({action:"admin.list_captain_cash_receivables"});const list=(result||[]) as Receivable[];setRows(list);setSelected(old=>list.some(x=>x.captain_id===old)?old:list[0]?.captain_id||"");}catch(e){setError(e instanceof Error?e.message:"تعذر تحميل الذمم النقدية.");}finally{setLoading(false);}}
  useEffect(()=>{void load();},[]);
- async function submit(e:React.FormEvent<HTMLFormElement>){e.preventDefault();if(!current)return;setBusy(true);setError("");setNotice("");try{await api({action:"admin.record_captain_cash_remittance",captain_id:current.captain_id,amount:Number(amount),currency:current.currency,reference:reference.trim(),notes:notes.trim()});setNotice("تم تسجيل التوريد النقدي وتحديث حساب الخزينة والذمم.");setAmount("");setReference("");setNotes("");await load();}catch(e){setError(e instanceof Error?e.message:"تعذر تسجيل التوريد.");}finally{setBusy(false);}}
+ async function submit(e:FormEvent<HTMLFormElement>){e.preventDefault();if(!current)return;setBusy(true);setError("");setNotice("");try{await api({action:"admin.record_captain_cash_remittance",captain_id:current.captain_id,amount:Number(amount),currency:current.currency,reference:reference.trim(),notes:notes.trim()});setNotice("تم تسجيل التوريد النقدي وتحديث حساب الخزينة والذمم.");setAmount("");setReference("");setNotes("");await load();}catch(e){setError(e instanceof Error?e.message:"تعذر تسجيل التوريد.");}finally{setBusy(false);}}
  return <section className="panel-card captain-remittance-admin"><div className="business-section-title"><div><h3>توريدات النقد من الكباتن</h3><p className="muted">تسوية النقد الذي استلمه الكابتن من العملاء بعد إيداعه في خزينة مِرسال.</p></div><button className="btn btn-secondary" onClick={()=>void load()} disabled={loading}>تحديث</button></div>
   {error&&<p className="form-error" role="alert">{error}</p>}{notice&&<p className="form-success" role="status">{notice}</p>}
   <div className="remittance-totals">{Object.entries(totals).map(([currency,value])=><div key={currency}><small>ذمم مفتوحة • {currency}</small><strong>{money(value,currency)}</strong></div>)}</div>
