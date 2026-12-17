@@ -11,7 +11,9 @@ const switches=[
  ["manual_topups_enabled","شحن المحافظ اليدوي","السماح بإرسال طلب شحن مع إيصال للتحقق."],
  ["online_payments_enabled","الدفع الإلكتروني","لا يعمل إلا بعد اعتماد موائم مزود الدفع وإعداداته."],
  ["platform_orders_enabled","استقبال الطلبات","إيقاف استقبال طلبات جديدة من المنصة بالكامل."],
- ["maintenance_mode","وضع الصيانة","تعطيل العمليات الجديدة مؤقتًا أثناء الصيانة."]
+ ["maintenance_mode","وضع الصيانة","تعطيل العمليات الجديدة مؤقتًا أثناء الصيانة."],
+ ["external_transfers_enabled","التحويلات الخارجية","السماح أو إيقاف السحب إلى PalPay وJawwal Pay والحسابات الخارجية."],
+ ["merchant_markup_enabled","رسوم مِرسال على منتجات المتاجر","إضافة رسوم خدمة على سعر المنتج قبل عرضه للمواطن."]
 ] as const;
 const levels=[["city","مدينة"],["area","منطقة"],["neighborhood","حي"],["street","شارع"]] as const;
 async function action(payload:Record<string,unknown>){const supabase=createSupabaseBrowserClient();const {data,error}=await supabase.functions.invoke("mersal-api",{body:payload});if(error)throw new Error(error.message);if(data?.error)throw new Error(String(data.error));return data?.data;}
@@ -19,15 +21,36 @@ export function OperationalSettingsPanel({settings,zones}:{settings:Settings;zon
  const router=useRouter();const [values,setValues]=useState<Record<string,boolean>>(()=>Object.fromEntries(switches.map(([key])=>[key,settings[key]===true||settings[key]==="true"])));
  const [busy,setBusy]=useState("");const [error,setError]=useState("");const [notice,setNotice]=useState("");
  const [name,setName]=useState("");const [level,setLevel]=useState<Zone["zone_level"]>("area");const [parent,setParent]=useState("");const [zoneBusy,setZoneBusy]=useState(false);
+ const [markupMode,setMarkupMode]=useState<"fixed"|"percent">(settings.merchant_markup_mode==="percent"?"percent":"fixed");
+ const [markupValue,setMarkupValue]=useState(String(settings.merchant_markup_value??5));
+ const [companyCommission,setCompanyCommission]=useState(String(settings.company_commission_percent??3));
+ const [captainCommission,setCaptainCommission]=useState(String(settings.captain_commission_percent??0));
  const parents=useMemo(()=>zones.filter(z=>z.active),[zones]);
  async function toggle(key:string){const next=!values[key];setBusy(key);setError("");setNotice("");try{await action({action:"admin.update_operational_settings",settings:{[key]:next}});setValues(v=>({...v,[key]:next}));setNotice("تم حفظ الإعداد وتطبيقه على الخدمة.");router.refresh();}catch(e){setError(e instanceof Error?e.message:"تعذر حفظ الإعداد.");}finally{setBusy("");}}
  async function updateZone(zone:Zone,patch:Record<string,unknown>){setBusy(zone.id);setError("");setNotice("");try{await action({action:"admin.set_zone_operations",id:zone.id,...patch});setNotice("تم تحديث إعداد المنطقة.");router.refresh();}catch(e){setError(e instanceof Error?e.message:"تعذر تحديث المنطقة.");}finally{setBusy("");}}
+ async function saveFinanceSettings(){setBusy("finance");setError("");setNotice("");try{
+   const markup=Number(markupValue),company=Number(companyCommission),captain=Number(captainCommission);
+   if(!Number.isFinite(markup)||markup<0||(markupMode==="percent"&&markup>100)||!Number.isFinite(company)||company<0||company>100||!Number.isFinite(captain)||captain<0||captain>100)throw new Error("تحقق من قيم الرسوم والعمولات؛ النسب يجب أن تكون بين 0 و100.");
+   await action({action:"admin.update_operational_settings",settings:{merchant_markup_mode:markupMode,merchant_markup_value:markup,company_commission_percent:company,captain_commission_percent:captain}});
+   setNotice("تم حفظ سياسة الرسوم والعمولات.");router.refresh();
+ }catch(e){setError(e instanceof Error?e.message:"تعذر حفظ سياسة الرسوم.");}finally{setBusy("");}}
  async function addZone(e:React.FormEvent<HTMLFormElement>){e.preventDefault();setZoneBusy(true);setError("");setNotice("");try{await action({action:"admin.upsert_delivery_zone",name:name.trim(),zone_level:level,parent_id:parent||null,active:true,accepting_orders:true});setName("");setParent("");setNotice("تمت إضافة المنطقة بنجاح.");router.refresh();}catch(e){setError(e instanceof Error?e.message:"تعذر إضافة المنطقة.");}finally{setZoneBusy(false);}}
  return <div className="operational-stack">
   <section className="panel-card"><div className="section-heading"><div><h3>مفاتيح التشغيل العامة</h3><p>تغييرات فورية تُحفظ في قاعدة البيانات وتُسجل في سجل التدقيق.</p></div></div>
    <div className="ops-switch-list">{switches.map(([key,label,desc])=><div className="ops-switch-row" key={key}><div className="ops-switch-copy"><b>{label}</b><small>{desc}</small><span className={values[key]?"ops-state on":"ops-state off"}>{values[key]?"مفعّل":"متوقف"}</span></div><button type="button" className={values[key]?"switch-control is-on":"switch-control"} disabled={!!busy} onClick={()=>toggle(key)} aria-label={values[key]?"إيقاف "+label:"تفعيل "+label}><span/></button></div>)}</div>
    {error&&<p className="form-error" role="alert">{error}</p>}{notice&&<p className="form-success" role="status">{notice}</p>}
    <p className="muted">تنبيه: تفعيل الدفع الإلكتروني يتطلب موائم API رسميًا معتمدًا ومختبرًا؛ إدخال مفاتيح المزود وحده لا يفعّل التحصيل الحقيقي.</p>
+   <div className="finance-policy">
+    <div className="section-heading"><div><h3>سياسة الرسوم والعمولات</h3><p>رسوم المنتج منفصلة عن عمولة الشركة والتوصيل ومستحق الكابتن.</p></div></div>
+    <div className="finance-policy-grid">
+     <label>طريقة رسوم المنتج<select value={markupMode} onChange={e=>setMarkupMode(e.target.value as "fixed"|"percent")}><option value="fixed">مبلغ ثابت لكل منتج</option><option value="percent">نسبة مئوية من سعر المتجر</option></select></label>
+     <label>{markupMode==="fixed"?"قيمة الزيادة (شيكل)":"نسبة الزيادة (%)"}<input type="number" min="0" max={markupMode==="percent"?100:10000} step="0.01" value={markupValue} onChange={e=>setMarkupValue(e.target.value)}/></label>
+     <label>عمولة الشركة (%)<input type="number" min="0" max="100" step="0.01" value={companyCommission} onChange={e=>setCompanyCommission(e.target.value)}/></label>
+     <label>نسبة مستحق الكابتن (%)<input type="number" min="0" max="100" step="0.01" value={captainCommission} onChange={e=>setCaptainCommission(e.target.value)}/></label>
+    </div>
+    <p className="muted">مثال: سعر المتجر 20 ₪ ورسوم ثابتة 5 ₪ = يظهر للمواطن 25 ₪، ويُسجل 20 ₪ للمتجر و5 ₪ لمِرسال. التوصيل وحصة الكابتن يحسبان في بنود مستقلة عند إتمام الطلب.</p>
+    <button type="button" className="btn btn-primary" disabled={!!busy} onClick={saveFinanceSettings}>{busy==="finance"?"جارٍ الحفظ...":"حفظ سياسة الرسوم والعمولات"}</button>
+   </div>
   </section>
   <section className="panel-card"><div className="section-heading"><div><h3>المناطق ونطاق التغطية</h3><p>أوقف مدينة أو منطقة أو حيًا أو شارعًا دون حذف سجلاته أو الطلبات السابقة.</p></div><span className="count-chip">{zones.length} منطقة</span></div>
    <form className="zone-create-form" onSubmit={addZone}><label>اسم المكان<input value={name} onChange={e=>setName(e.target.value)} required maxLength={100} placeholder="مثال: غزة / الرمال / شارع الجلاء"/></label><label>المستوى<select value={level} onChange={e=>setLevel(e.target.value as Zone["zone_level"])}>{levels.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label><label>يتبع إلى<select value={parent} onChange={e=>setParent(e.target.value)}><option value="">بدون — مستوى رئيسي</option>{parents.map(z=><option key={z.id} value={z.id}>{z.name}</option>)}</select></label><button className="btn btn-primary" disabled={zoneBusy||!name.trim()}>{zoneBusy?"جارٍ الإضافة...":"إضافة مكان"}</button></form>
