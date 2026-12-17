@@ -838,7 +838,7 @@ Deno.serve(async req => {
       }
       case "admin.record_captain_cash_remittance": {
         requireRole("admin");
-        const {data:result,error}=await userDb.rpc("admin_record_captain_cash_remittance",{
+        const {data:result,error}=await userDb.rpc("admin_record_captain_cash_remittance_safe",{
           p_captain_id:String(body.captain_id||""),
           p_amount:Number(body.amount||0),
           p_currency:String(body.currency||"ILS"),
