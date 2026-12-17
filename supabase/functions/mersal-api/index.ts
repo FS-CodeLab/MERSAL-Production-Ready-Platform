@@ -289,7 +289,7 @@ Deno.serve(async req => {
         });
         if(error)fail(error);
         const order=result as {order_number:string;total:number;replayed?:boolean};
-        if(!order.replayed) await sendUserPush(String(body.business_id),"طلب جديد في مِرسال","وصل طلب جديد "+String(order.order_number||"")+" بقيمة "+String(order.total||0)+" شيكل.","/portal/business");
+        if(!order.replayed){const message="وصل طلب جديد "+String(order.order_number||"")+" بقيمة "+String(order.total||0)+" شيكل.";await createUserNotification(String(body.business_id),"طلب جديد في مِرسال",message,"new_order","/portal/business");await sendUserPush(String(body.business_id),"طلب جديد في مِرسال",message,"/portal/business");}
         data=order;break;
       }
       case "citizen.create_multi_business_order": {
@@ -298,7 +298,7 @@ Deno.serve(async req => {
         const {data:result,error}=await userDb.rpc("create_citizen_multi_order_with_coupon",{p_orders:orders,p_idempotency_key:String(body.idempotency_key||""),p_coupon_code:String(body.coupon_code||"")});
         if(error)fail(error);
         const created=(result?.orders||[]) as Array<{order_number:string;total:number;replayed?:boolean}>;
-        for(let index=0;index<created.length;index++){if(!created[index].replayed){const businessId=String(orders[index]?.business_id||"");await sendUserPush(businessId,"طلب جديد في مِرسال","وصل طلب جديد "+String(created[index].order_number||"")+" بقيمة "+String(created[index].total||0)+" شيكل.","/portal/business");}}
+        for(let index=0;index<created.length;index++){if(!created[index].replayed){const businessId=String(orders[index]?.business_id||"");const message="وصل طلب جديد "+String(created[index].order_number||"")+" بقيمة "+String(created[index].total||0)+" شيكل.";await createUserNotification(businessId,"طلب جديد في مِرسال",message,"new_order","/portal/business");await sendUserPush(businessId,"طلب جديد في مِرسال",message,"/portal/business");}}
         data=result;break;
       }
       case "citizen.submit_topup": {
@@ -315,7 +315,7 @@ Deno.serve(async req => {
         const {data:adminRows,error:adminRowsError}=await admin.from("user_roles").select("user_id").in("role",["admin","employee"]);
         if(adminRowsError)fail(adminRowsError);
         const recipients=[...new Set((adminRows||[]).map((x:any)=>x.user_id))];
-        await Promise.all(recipients.map((id:string)=>createUserNotification(id,"طلب شحن محفظة جديد","وصل طلب شحن جديد بقيمة "+Number(body.amount).toFixed(2)+" شيكل. افتح مركز المدفوعات لمراجعة الإيصال.","wallet_topup","/admin/payments")));
+        await Promise.all(recipients.map(async (id:string)=>{const message="وصل طلب شحن جديد بقيمة "+Number(body.amount).toFixed(2)+" شيكل. افتح مركز المدفوعات لمراجعة الإيصال.";await createUserNotification(id,"طلب شحن محفظة جديد",message,"wallet_topup","/admin/payments");await sendUserPush(id,"طلب شحن محفظة جديد",message,"/admin/payments");}));
         break;
       }
       case "job.submit_application": {
@@ -418,7 +418,7 @@ Deno.serve(async req => {
           await Promise.all(recipients.map(async id=>{
             const {data:recipientRoles}=await admin.from("user_roles").select("role").eq("user_id",id);
             const portalPath=(recipientRoles||[]).some((x:any)=>x.role==="citizen")?"/customer/orders":"/portal/orders";
-            await sendUserPush(id,"تحديث طلب مِرسال","تم تحديث حالة الطلب: "+statusLabel,portalPath);
+            const message="تم تحديث حالة الطلب: "+statusLabel;await createUserNotification(id,"تحديث طلب مِرسال",message,"order_update",portalPath);await sendUserPush(id,"تحديث طلب مِرسال",message,portalPath);
           }));
         }
         data = result;
@@ -1106,6 +1106,7 @@ Deno.serve(async req => {
           p_order_id: body.order_id, p_captain_id: body.captain_id, p_actor_id: user.id
         });
         if (error) fail(error);
+        await createUserNotification(String(body.captain_id),"مهمة توصيل جديدة","تم إسناد طلب توصيل جديد إليك. افتح بوابة الكابتن لمراجعة التفاصيل.","order_assignment","/portal/captain");
         await sendUserPush(String(body.captain_id),"مهمة توصيل جديدة","تم إسناد طلب توصيل جديد إليك. افتح بوابة الكابتن لمراجعة التفاصيل.","/portal/captain");
         data = result;
         break;
