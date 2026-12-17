@@ -1,39 +1,37 @@
-# مِرسال | Mersal Logistics
-منصة النقل والخدمات اللوجستية بأربع بوابات مستقلة على قاعدة بيانات Supabase مشتركة.
+# مِرسال | Mersal Logistics Platform
 
-## البوابات
-- / الصفحة الرئيسية وروابط الأنظمة
-- citizen/ بوابة المواطن
-- captain/ بوابة الكابتن
-- business/ بوابة المطعم والمنشأة
-- admin/ لوحة الإدارة
-- register/ إنشاء حساب المواطن عبر رقم الجوال ورمز SMS
-- register/captain/ طلب انضمام كابتن
-- register/merchant/ طلب انضمام منشأة
+**مِرسال… طريقك الأسرع للوصول**
 
-## إعداد Supabase
-1. أنشئ مشروع Supabase جديداً.
-2. شغّل ملفات SQL بالترتيب: 001_init.sql ثم 002_professional_onboarding_wallet.sql ثم 003_private_professional_storage.sql ثم 004_gaza_delivery_pricing.sql ثم 005_admin_rpc_permissions.sql ثم 006_business_catalog.sql.
-3. فعّل Phone Auth واضبط مزود SMS وقوالب OTP في Supabase.
-4. ضع Project URL وanon/public key في shared/config.js. لا تضع Service Role Key في الواجهة.
-5. اضبط أسرار Edge Function كما في supabase/README.md ثم انشر mersal-api.
-6. أنشئ حساب الإدارة الأول يدوياً عبر Supabase Auth ثم امنحه دور admin من SQL Editor بعد التحقق من UUID.
-7. انشر المستودع على استضافة static تدعم المسارات، واضبط النطاقات المسموح بها في إعدادات Auth.
+A single Next.js application with three role-aware portals, connected to the existing Supabase project.
 
-## ما تنفذه هذه النسخة
-- تسجيل دخول برقم الجوال وكلمة المرور.
-- إنشاء حساب مواطن مع تحقق SMS (يتطلب إعداد مزود الرسائل).
-- طلبات انضمام الكابتن والمنشأة وحفظ مستنداتها في Storage خاص.
-- مراجعة إدارية وقبول/رفض طلبات الانضمام.
-- لوحات تعرض طلبات ومحافظ وحركات فعلية من قاعدة البيانات.
-- إدارة كتالوج منتجات المنشآت وعرض المنتجات النشطة للمواطنين.
-- طلب شحن يدوي ومراجعة الشحن من الإدارة.
-- تحويلات داخلية عبر رقم الجوال.
-- طلبات سحب مع حجز الرصيد ثم اعتماد الدفع أو رفضه وإعادة المبلغ.
+## Portals
+- `/customer` — customer experience.
+- `/portal` — unified captain and business operations.
+- `/admin` — central administration.
 
-## حدود يجب عدم تجاوزها
-- المشروع لا يتصل بمشروع Supabase حي قبل إدخال URL والمفتاح العام وتشغيل migrations ونشر Edge Function.
-- لا توجد بيانات تجريبية مضافة. اللوحات تعرض حالات فارغة عندما لا توجد سجلات.
-- تكاملات الدفع الخارجية (PalPay/Jawwal Pay/حول باي) غير مفعلة؛ طلب السحب هنا مراجعة وتسوية يدوية ولا يعني أن التحويل البنكي تم آلياً.
-- قائمة مناطق غزة معتمدة، لكن مصفوفة الأسعار يجب أن يملأها المدير للمسارات المطلوبة؛ لم يتم اختلاق أسعار للمسارات. احتساب المسافة الفعلية وإنشاء الطلب وتسوية عمولة الشركة والكابتن والمنشأة ما زالت مراحل تطوير لاحقة. يجب استكمال دورة الطلب المالية واختبارها قبل التشغيل التجاري.
-- راجع سياسات RLS واختبرها بحسابات كل دور قبل فتح النظام للجمهور.
+## Stack
+Next.js 15 App Router, TypeScript, React 19, Supabase Auth/Postgres/Storage/Edge Functions, Vercel.
+
+## Critical database safety
+This rebuild intentionally does **not** reset, recreate, or drop the existing Supabase project. The historical SQL migrations in `supabase/migrations` are retained as reference only. **Do not run them again against an already provisioned database.**
+Before any schema change, run and review `supabase/audit/000_read_only_existing_database_audit.sql`. New migrations must be additive, reviewed against the live schema, and applied only after a backup.
+
+## Local setup
+1. Install Node.js 20.9+.
+2. Copy `.env.example` to `.env.local`.
+3. Set the existing Supabase project URL and anon/publishable key.
+4. Run `npm.cmd install` on Windows PowerShell if script execution blocks `npm`.
+5. Run `npm run dev` (or `npm.cmd run dev`).
+
+## Security
+- The browser receives only the Supabase anon/publishable key.
+- Never expose the service-role key or payment-provider secrets to browser code.
+- Access is checked on the server using the authenticated Supabase user and `user_roles`.
+- Sensitive financial operations must remain transactional server-side RPC/Edge Function operations.
+- Do not treat a client redirect as proof of payment; verify signed provider webhooks and reconcile settlements.
+
+## Current implementation boundary
+The new application shell, authentication, server-side role guards, shared navigation, portal dashboards, and Supabase Edge Function client are implemented here. Full production workflows for catalog, checkout, dispatch, accounting, provider settlement, subscriptions, coupons, support, and reports must be completed and verified against the live database audit before declaring the platform production-complete. No fake metrics or sample financial balances are displayed.
+
+## Deployment
+Import the repository into Vercel, configure the two `NEXT_PUBLIC_SUPABASE_*` variables, and deploy a preview first. Configure any server-only secrets only when a reviewed server-side feature requires them.
