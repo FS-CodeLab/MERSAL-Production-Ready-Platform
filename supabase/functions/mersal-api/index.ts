@@ -200,7 +200,7 @@ Deno.serve(async req => {
           const [usersResult, ordersResult, topupsResult, withdrawalsResult, appsResult, paymentMethodsResult, allZonesResult, allPricesResult, businessesResult] = await Promise.all([
             admin.from("profiles").select("id", { count: "exact", head: true }),
             admin.from("orders").select("id", { count: "exact", head: true }),
-            admin.from("topup_requests").select("id,user_id,amount,reference,receipt_path,status,created_at")
+            admin.from("topup_requests").select("id,user_id,amount,method_id,reference,receipt_path,status,created_at")
               .eq("status", "pending").order("created_at", { ascending: true }).limit(50),
             admin.from("withdrawal_requests").select("id,user_id,amount,provider,destination,status,created_at")
               .eq("status", "pending").order("created_at", { ascending: true }).limit(50),
