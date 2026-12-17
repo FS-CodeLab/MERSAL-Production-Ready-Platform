@@ -73,7 +73,7 @@ export function AdminAccountControls({ users }: { users: ManagedUser[] }) {
 
   return <section className="panel-card">
     <div className="section-heading">
-      <div><h3>إدارة حسابات المواطنين والكباتن والمتاجر</h3><p>تحذير أو إيقاف أو إعادة تفعيل دون حذف الحساب أو سجلاته المالية.</p></div>
+      <div><h3>إدارة حسابات المواطنين والكباتن والمتاجر</h3><p>تحذير أو إيقاف العمليات أو إعادة التفعيل دون حذف الحساب أو سجلاته المالية؛ يبقى السجل متاحًا لصاحب الحساب.</p></div>
       <span className="count-chip">{filtered.length} حساب</span>
     </div>
     <label className="admin-search">بحث بالاسم أو رقم الجوال أو البريد
