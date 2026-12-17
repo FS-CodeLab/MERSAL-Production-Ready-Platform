@@ -7,10 +7,12 @@ import { WalletStatementButton,TreasuryStatementButton } from "@/components/wall
 import { PushNotificationControl,LocationShareControl } from "@/components/device-permissions";
 import { PaymentProvidersAdmin } from "@/components/payment-providers-admin";
 import { CustomerStorefront } from "@/components/customer-storefront";
+import { AdminOrderAssignmentPanel } from "@/components/admin-order-assignment";
 
 type Row = Record<string, unknown> & { business_profiles?: { business_name?: string } };
 type StorefrontProduct = {id:string;business_id:string;name:string;description:string|null;category:string|null;price:number;customer_price:number;merchant_markup:number;business_profiles:{business_name:string;zone_id:string|null}};
 type DeliveryPrice = {from_zone:string;to_zone:string;price:number;minimum_fee:number;active:boolean};
+type AssignmentOrder = {id:string;order_number:string|null;status:string;total:number;created_at:string;delivery_address:string|null;captain_id:string|null};
 type ManagedUser = {
  id:string;full_name:string;phone:string|null;email:string|null;roles:string[];
  account_status:"active"|"warned"|"suspended";account_status_reason:string|null;account_status_until:string|null;
@@ -63,7 +65,7 @@ export async function ModulePage({module}:{module:string}){
  {module==="accounting"&&data.roles?.includes("admin")&&<><TreasuryStatementButton/><AdminWalletReversalPanel users={data.users||[]}/></>}
  {module==="products"&&data.roles?.includes("business")&&<ProductForm/>}
  {module==="wallet"&&<><div className="metric-card"><span className="metric-label">الرصيد المتاح</span><strong>{data.wallet?new Intl.NumberFormat("ar-PS",{style:"currency",currency:data.wallet.currency||"ILS"}).format(data.wallet.balance):"لا توجد محفظة مرتبطة بهذا الدور"}</strong></div>{data.wallet&&<WalletStatementButton walletId={data.wallet.id} label="تنزيل كشف حساب المحفظة"/>}<WalletTransferForm/>{(data.roles||[]).some(r=>["captain","business"].includes(r))&&<WithdrawalForm/>}</>}
- {module==="orders"&&<OrderStatusForm/>}
+ {module==="orders"&&data.roles?.some(r=>["admin","employee"].includes(r))&&<AdminOrderAssignmentPanel orders={(data.orders||[]) as unknown as AssignmentOrder[]} captains={(data.users||[]).filter(u=>u.roles.includes("captain")&&u.account_status==="active").map(u=>({id:u.id,full_name:u.full_name,phone:u.phone}))}/>}{module==="orders"&&data.roles?.includes("captain")&&<OrderStatusForm/>}
  {module==="businesses"&&<AdminReviewQueue items={data.applications||[]} kind="application"/>}
  {module==="payments"&&data.roles?.includes("admin")&&<PaymentProvidersAdmin initialMethods={(data.admin_payment_methods||[]) as Array<{id:string;name:string;account_name:string;account_number:string;instructions:string;active:boolean}>}/>}
  {module==="payments"&&<div className="panel-card"><h3>طلبات الشحن والسحب</h3><p className="muted">مراجعة الطلبات المالية متاحة من مركز الإدارة بعد تحميل بيانات الطلبات المعلقة.</p><AdminReviewQueue items={data.topups||[]} kind="topup"/><AdminReviewQueue items={data.withdrawals||[]} kind="withdrawal"/></div>}
