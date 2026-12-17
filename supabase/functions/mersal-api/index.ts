@@ -328,7 +328,8 @@ Deno.serve(async req => {
         const { data: result, error } = await userDb.rpc("mersal_admin_reverse_citizen_wallet", {
           p_wallet_id: String(body.wallet_id || ""),
           p_amount: Number(body.amount),
-          p_reason: String(body.reason || "")
+          p_reason: String(body.reason || ""),
+          p_request_key: String(body.request_key || "")
         });
         if (error) fail(error);
         data = result;
