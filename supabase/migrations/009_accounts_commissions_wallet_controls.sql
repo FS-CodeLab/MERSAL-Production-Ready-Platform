@@ -307,3 +307,57 @@ grant execute on function public.transfer_wallet_by_phone(text,numeric,text) to 
 comment on table public.platform_accounts is 'Mersal treasury accounts, separate from customer/captain/merchant wallets.';
 comment on column public.business_products.customer_markup_value is 'Optional per-product override; null inherits platform markup settings.';
 comment on column public.orders.financial_snapshot is 'Immutable checkout-time snapshot of item price, merchant markup, delivery fee and payout splits.';
+
+
+-- Defense in depth: even direct authenticated table writes/RPC paths cannot mutate
+-- sensitive records while the acting account is suspended.
+create or replace function public.mersal_guard_suspended_actor()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if auth.uid() is not null then
+    perform public.mersal_assert_account_active(auth.uid());
+  end if;
+  return coalesce(new,old);
+end;
+$$;
+revoke all on function public.mersal_guard_suspended_actor() from public;
+grant execute on function public.mersal_guard_suspended_actor() to authenticated, service_role;
+
+drop trigger if exists mersal_guard_wallet_transactions on public.wallet_transactions;
+create trigger mersal_guard_wallet_transactions
+before insert on public.wallet_transactions
+for each row execute function public.mersal_guard_suspended_actor();
+
+drop trigger if exists mersal_guard_wallet_transfers on public.wallet_transfers;
+create trigger mersal_guard_wallet_transfers
+before insert on public.wallet_transfers
+for each row execute function public.mersal_guard_suspended_actor();
+
+drop trigger if exists mersal_guard_topup_requests on public.topup_requests;
+create trigger mersal_guard_topup_requests
+before insert on public.topup_requests
+for each row execute function public.mersal_guard_suspended_actor();
+
+drop trigger if exists mersal_guard_withdrawal_requests on public.withdrawal_requests;
+create trigger mersal_guard_withdrawal_requests
+before insert on public.withdrawal_requests
+for each row execute function public.mersal_guard_suspended_actor();
+
+drop trigger if exists mersal_guard_professional_applications on public.professional_applications;
+create trigger mersal_guard_professional_applications
+before insert or update on public.professional_applications
+for each row execute function public.mersal_guard_suspended_actor();
+
+drop trigger if exists mersal_guard_orders on public.orders;
+create trigger mersal_guard_orders
+before insert or update on public.orders
+for each row execute function public.mersal_guard_suspended_actor();
+
+drop trigger if exists mersal_guard_business_products on public.business_products;
+create trigger mersal_guard_business_products
+before insert or update or delete on public.business_products
+for each row execute function public.mersal_guard_suspended_actor();
