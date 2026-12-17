@@ -3,6 +3,7 @@ import { CircleAlert } from "lucide-react";
 import { ProductForm,WalletTransferForm,WithdrawalForm,OrderStatusForm,AdminReviewQueue } from "@/components/portal-actions";
 import { OperationalSettingsPanel,MerchantOperationsPanel } from "@/components/operational-settings";
 import { AdminAccountControls,AdminWalletReversalPanel } from "@/components/admin-finance-controls";
+import { WalletStatementButton } from "@/components/wallet-statement";
 const configs:Record<string,{title:string;description:string;headers:string[]}>={
  orders:{title:"إدارة الطلبات",description:"الطلبات المرتبطة بحسابك وصلاحياتك.",headers:["رقم الطلب","الحالة","الإجمالي","تاريخ الإنشاء"]},
  products:{title:"المنتجات والمخزون",description:"إدارة كتالوج المنشأة والمنتجات النشطة.",headers:["اسم المنتج","التصنيف","السعر","الحالة"]},
@@ -34,7 +35,7 @@ export async function ModulePage({module}:{module:string}){
  {module==="accounting"&&data.roles?.includes("admin")&&<AdminWalletReversalPanel users={data.users||[]}/>}
 
  {module==="products"&&data.roles?.includes("business")&&<ProductForm/>}
- {module==="wallet"&&<><div className="metric-card"><span className="metric-label">الرصيد المتاح</span><strong>{data.wallet?new Intl.NumberFormat("ar-PS",{style:"currency",currency:data.wallet.currency||"ILS"}).format(data.wallet.balance):"لا توجد محفظة مرتبطة بهذا الدور"}</strong></div><WalletTransferForm/>{(data.roles||[]).some((r:string)=>["captain","business"].includes(r))&&<WithdrawalForm/>}</>}
+ {module==="wallet"&&<><div className="metric-card"><span className="metric-label">الرصيد المتاح</span><strong>{data.wallet?new Intl.NumberFormat("ar-PS",{style:"currency",currency:data.wallet.currency||"ILS"}).format(data.wallet.balance):"لا توجد محفظة مرتبطة بهذا الدور"}</strong></div>{data.wallet&&<WalletStatementButton walletId={data.wallet.id} label="تنزيل كشف حساب المحفظة"/>}<WalletTransferForm/>{(data.roles||[]).some((r:string)=>["captain","business"].includes(r))&&<WithdrawalForm/>}</>}
  {module==="orders"&&<OrderStatusForm/>}
  {module==="businesses"&&<AdminReviewQueue items={data.applications||[]} kind="application"/>}
  {module==="payments"&&<div className="panel-card"><h3>طلبات الشحن والسحب</h3><p className="muted">مراجعة الطلبات المالية متاحة من مركز الإدارة بعد تحميل بيانات الطلبات المعلقة.</p><AdminReviewQueue items={data.topups||[]} kind="topup"/><AdminReviewQueue items={data.withdrawals||[]} kind="withdrawal"/></div>}
