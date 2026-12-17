@@ -1,0 +1,109 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
+
+type StatementData = {
+  profile: { id:string; full_name:string; phone:string|null; email:string|null };
+  wallet: { id:string; owner_id:string; wallet_type:string; balance:number; currency:string };
+  transactions: Array<{id:string;amount:number;direction:"credit"|"debit";kind:string;reference_id:string|null;description:string|null;created_at:string}>;
+  total_transactions:number;
+  truncated:boolean;
+  generated_at:string;
+  brand:{name:string;slogan:string};
+};
+
+const kindNames:Record<string,string> = {
+  manual_topup:"شحن محفظة يدوي",
+  internal_transfer:"تحويل داخلي",
+  withdrawal_hold:"حجز طلب سحب",
+  withdrawal_refund:"إرجاع طلب سحب",
+  admin_wallet_reversal:"عملية عكسية إدارية",
+  order_payment:"دفع طلب",
+  order_earning:"مستحقات طلب",
+  company_commission:"عمولة مِرسال",
+  captain_earning:"مستحقات كابتن",
+};
+
+function money(value:number,currency:string) {
+  return new Intl.NumberFormat("ar-PS",{style:"currency",currency:currency||"ILS",minimumFractionDigits:2}).format(value);
+}
+function date(value:string) {
+  return new Intl.DateTimeFormat("ar-PS",{dateStyle:"medium",timeStyle:"short"}).format(new Date(value));
+}
+
+export function WalletStatementButton({walletId,userId,walletType,label="إصدار كشف حساب"}:{
+  walletId?:string;userId?:string;walletType?:string;label?:string;
+}) {
+  const [statement,setStatement]=useState<StatementData|null>(null);
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState("");
+  async function load() {
+    setBusy(true);setError("");setStatement(null);
+    try {
+      const supabase=createSupabaseBrowserClient();
+      const {data,error}=await supabase.functions.invoke("mersal-api",{body:{
+        action:"wallet.statement",...(walletId?{wallet_id:walletId}:{}),...(userId?{user_id:userId}:{}),...(walletType?{wallet_type:walletType}:{})
+      }});
+      if(error)throw new Error(error.message);
+      if(data?.error)throw new Error(String(data.error));
+      setStatement(data?.data as StatementData);
+    } catch(e) {
+      setError(e instanceof Error?e.message:"تعذر تجهيز كشف الحساب.");
+    } finally {setBusy(false);}
+  }
+
+  const summary=useMemo(()=>{
+    if(!statement)return null;
+    const credit=statement.transactions.filter(x=>x.direction==="credit").reduce((n,x)=>n+Number(x.amount),0);
+    const debit=statement.transactions.filter(x=>x.direction==="debit").reduce((n,x)=>n+Number(x.amount),0);
+    const opening=Number(statement.wallet.balance)-credit+debit;
+    let running=opening;
+    const rows=statement.transactions.map(tx=>{
+      running += tx.direction==="credit"?Number(tx.amount):-Number(tx.amount);
+      return {...tx,running};
+    });
+    return {credit,debit,opening,rows};
+  },[statement]);
+
+  return <div className="statement-control">
+    <button type="button" className="statement-open-btn" onClick={load} disabled={busy}>{busy?"جارٍ تجهيز الكشف...":label}</button>
+    {error&&<p className="form-error" role="alert">{error}</p>}
+    {statement&&summary&&<>
+      <div className="statement-actions"><span className="muted">{statement.total_transactions.toLocaleString("ar-PS")} حركة مسجلة</span><button type="button" className="btn btn-primary" onClick={()=>window.print()}>طباعة / حفظ PDF</button></div>
+      <section className="statement-print-root" dir="rtl" lang="ar">
+        <header className="statement-brand">
+          <img src="/icons/mersal.svg" alt="شعار مِرسال"/>
+          <div><h1>{statement.brand.name}</h1><p>{statement.brand.slogan}</p></div>
+          <div className="statement-stamp">كشف حساب رسمي</div>
+        </header>
+        <div className="statement-title"><h2>كشف حساب المحفظة</h2><span>رقم الكشف: MS-{statement.wallet.id.slice(0,8).toUpperCase()}</span></div>
+        <div className="statement-meta">
+          <div><small>اسم صاحب الحساب</small><b>{statement.profile.full_name||"—"}</b></div>
+          <div><small>رقم الجوال</small><b>{statement.profile.phone||"—"}</b></div>
+          <div><small>نوع المحفظة</small><b>{statement.wallet.wallet_type==="citizen"?"محفظة مواطن":statement.wallet.wallet_type==="captain"?"محفظة كابتن":"محفظة متجر"}</b></div>
+          <div><small>تاريخ الإصدار</small><b>{date(statement.generated_at)}</b></div>
+        </div>
+        <div className="statement-summary">
+          <div><small>إجمالي الإيداعات</small><b>{money(summary.credit,statement.wallet.currency)}</b></div>
+          <div><small>إجمالي الخصومات</small><b>{money(summary.debit,statement.wallet.currency)}</b></div>
+          <div><small>الرصيد الحالي</small><b>{money(Number(statement.wallet.balance),statement.wallet.currency)}</b></div>
+        </div>
+        {statement.truncated&&<p className="statement-warning">تنبيه: عدد الحركات يتجاوز حد العرض في هذا الكشف؛ راجع الإدارة لاستخراج تقرير تفصيلي بفترة محددة.</p>}
+        <table className="statement-table">
+          <thead><tr><th>#</th><th>التاريخ والوقت</th><th>البيان</th><th>نوع الحركة</th><th>إيداع</th><th>خصم</th><th>الرصيد بعد الحركة</th></tr></thead>
+          <tbody>{summary.rows.map((tx,index)=><tr key={tx.id}>
+            <td>{(index+1).toLocaleString("ar-PS")}</td><td>{date(tx.created_at)}</td>
+            <td>{tx.description||kindNames[tx.kind]||"حركة مالية"}{tx.reference_id&&<small className="statement-ref">مرجع: {tx.reference_id.slice(0,8)}</small>}</td>
+            <td>{kindNames[tx.kind]||tx.kind}</td>
+            <td className="statement-credit">{tx.direction==="credit"?money(Number(tx.amount),statement.wallet.currency):"—"}</td>
+            <td className="statement-debit">{tx.direction==="debit"?money(Number(tx.amount),statement.wallet.currency):"—"}</td>
+            <td>{statement.truncated?"—":money(tx.running,statement.wallet.currency)}</td>
+          </tr>)}</tbody>
+        </table>
+        {!statement.transactions.length&&<p className="statement-empty">لا توجد حركات مالية مسجلة لهذه المحفظة.</p>}
+        <footer className="statement-footer"><div><b>مِرسال للنقليات والخدمات اللوجستية</b><span>مِرسال… طريقك الأسرع للوصول</span></div><small>كشف إلكتروني صادر من نظام مِرسال. يُرجى الاحتفاظ به للرجوع إليه.</small></footer>
+      </section>
+    </>}
+  </div>;
+}
