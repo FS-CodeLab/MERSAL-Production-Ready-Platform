@@ -132,6 +132,7 @@ export function AdminWalletReversalPanel({ users }: { users: ManagedUser[] }) {
       setAmounts(old=>({...old,[user.id]:""}));
       setReasons(old=>({...old,[user.id]:""}));
       setRequestKeys(old=>{const next={...old};delete next[user.id];return next;});
+      setConfirmUser("");
       router.refresh();
       return result;
     } catch(e) {
@@ -148,7 +149,8 @@ export function AdminWalletReversalPanel({ users }: { users: ManagedUser[] }) {
         <div className="account-controls">
           <input type="number" min="0.01" step="0.01" max={user.wallet!.balance} value={amounts[user.id]||""} onChange={e=>setAmounts(old=>({...old,[user.id]:e.target.value}))} placeholder="المبلغ"/>
           <input value={reasons[user.id]||""} onChange={e=>setReasons(old=>({...old,[user.id]:e.target.value}))} placeholder="سبب العملية العكسية" maxLength={500}/>
-          <button type="button" className="btn btn-primary" disabled={!!busy||user.wallet!.balance<=0} onClick={()=>reverse(user)}>{busy===user.id?"جارٍ التنفيذ...":"تنفيذ العملية العكسية"}</button>
+          <button type="button" className="btn btn-primary" disabled={!!busy||user.wallet!.balance<=0} onClick={()=>setConfirmUser(user.id)}>مراجعة العملية العكسية</button>
+          {confirmUser===user.id&&<div className="reversal-confirm"><b>تأكيد الخصم المالي</b><p>سيتم خصم {new Intl.NumberFormat("ar-PS",{style:"currency",currency:user.wallet!.currency||"ILS"}).format(Number(amounts[user.id]||0))} من محفظة {user.full_name||"المواطن"} وإضافته إلى حساب مِرسال الرئيسي. لن يمكن التراجع عن القيد إلا بعملية عكسية جديدة.</p><div><button type="button" disabled={!!busy} onClick={()=>reverse(user)}>{busy===user.id?"جارٍ التنفيذ...":"تأكيد نهائي وتنفيذ"}</button><button type="button" disabled={!!busy} onClick={()=>setConfirmUser("")}>إلغاء</button></div></div>}
         </div>
       </article>)}
       {!citizens.length&&<p className="muted">لا توجد محافظ مواطنين متاحة للإدارة.</p>}
