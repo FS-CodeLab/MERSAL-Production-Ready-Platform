@@ -103,9 +103,23 @@ Deno.serve(async req => {
         let paymentMethods: any[] = [];
         let zones: any[] = [], deliveryPrices: any[] = [];
         if (primaryRole === "citizen") {
-          const { data: p, error: productError } = await admin.from("business_products").select("id,business_id,name,description,category,price,image_path,business_profiles!inner(business_name,accepting_orders,service_paused)").eq("active", true).eq("business_profiles.accepting_orders", true).eq("business_profiles.service_paused", false).order("created_at", { ascending: false }).limit(100);
+          const { data: p, error: productError } = await admin.from("business_products").select("id,business_id,name,description,category,price,image_path,customer_markup_enabled,customer_markup_mode,customer_markup_value,business_profiles!inner(business_name,accepting_orders,service_paused)").eq("active", true).eq("business_profiles.accepting_orders", true).eq("business_profiles.service_paused", false).order("created_at", { ascending: false }).limit(100);
           if (productError) fail(productError);
-          products = p || [];
+          const { data: markupRows, error: markupError } = await admin.from("platform_settings")
+            .select("setting_key,setting_value").in("setting_key",["merchant_markup_enabled","merchant_markup_mode","merchant_markup_value"]);
+          if (markupError) fail(markupError);
+          const markupSettings:Record<string,any> = Object.fromEntries((markupRows||[]).map((x:any)=>[x.setting_key,x.setting_value]));
+          const globalMarkupEnabled = markupSettings.merchant_markup_enabled === true;
+          const globalMarkupMode = markupSettings.merchant_markup_mode === "percent" ? "percent" : "fixed";
+          const globalMarkupValue = Math.max(0,Number(markupSettings.merchant_markup_value ?? 0));
+          products = (p || []).map((product:any) => {
+            const base = Number(product.price);
+            const enabled = globalMarkupEnabled && product.customer_markup_enabled !== false;
+            const mode = product.customer_markup_mode || globalMarkupMode;
+            const value = product.customer_markup_value == null ? globalMarkupValue : Math.max(0,Number(product.customer_markup_value));
+            const markup = enabled ? (mode === "percent" ? base * value / 100 : value) : 0;
+            return {...product,merchant_markup:Number(markup.toFixed(2)),customer_price:Number((base+markup).toFixed(2))};
+          });
           const { data: methods, error: methodsError } = await admin.from("payment_methods")
             .select("id,name,account_name,account_number,instructions")
             .eq("active", true).order("name");
@@ -274,12 +288,12 @@ Deno.serve(async req => {
         if (statementProfileError) fail(statementProfileError);
         const { data: statementRows, error: statementRowsError, count: statementCount } = await admin.from("wallet_transactions")
           .select("id,amount,direction,kind,reference_id,description,created_at",{count:"exact"})
-          .eq("wallet_id",statementWallet.id).order("created_at",{ascending:true}).limit(5000);
+          .eq("wallet_id",statementWallet.id).order("created_at",{ascending:false}).limit(5000);
         if (statementRowsError) fail(statementRowsError);
         data = {
           profile: statementProfile,
           wallet: statementWallet,
-          transactions: statementRows || [],
+          transactions: (statementRows || []).reverse(),
           total_transactions: statementCount || 0,
           truncated: (statementCount || 0) > 5000,
           generated_at: new Date().toISOString(),
