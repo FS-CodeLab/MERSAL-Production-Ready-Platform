@@ -102,7 +102,7 @@ Deno.serve(async req => {
         }
 
         let ordersQuery = admin.from("orders")
-          .select("id,citizen_id,business_id,captain_id,delivery_fee,items_total,total,merchant_due,captain_due,captain_earning,order_number,status,payment_method,payment_status,settled_at,delivery_address,notes,created_at,delivered_at")
+          .select("id,citizen_id,business_id,captain_id,delivery_fee,items_total,total,merchant_due,captain_due,captain_earning,order_number,status,payment_method,payment_status,settled_at,delivery_address,notes,created_at,delivered_at,order_items(id,product_name_snapshot,quantity,customer_unit_price,line_total,merchant_line_total)")
           .order("created_at", { ascending: false }).limit(30);
         if (primaryRole === "citizen") ordersQuery = ordersQuery.eq("citizen_id", user.id);
         else if (primaryRole === "captain") ordersQuery = ordersQuery.eq("captain_id", user.id);
