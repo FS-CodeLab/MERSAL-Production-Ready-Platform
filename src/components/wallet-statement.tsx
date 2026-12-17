@@ -108,3 +108,56 @@ export function WalletStatementButton({walletId,userId,walletType,label="إصد�
     </>}
   </div>;
 }
+
+
+type TreasuryData = {
+  account:{id:string;account_code:string;account_name:string;currency:string;balance:number};
+  transactions:Array<{id:string;amount:number;direction:"credit"|"debit";kind:string;reference_id:string|null;description:string;created_at:string}>;
+  total_transactions:number;truncated:boolean;generated_at:string;
+  brand:{name:string;slogan:string};
+};
+
+export function TreasuryStatementButton() {
+  const [data,setData]=useState<TreasuryData|null>(null);
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState("");
+  async function load() {
+    setBusy(true);setError("");setData(null);
+    try {
+      const supabase=createSupabaseBrowserClient();
+      const {data:response,error}=await supabase.functions.invoke("mersal-api",{body:{action:"admin.platform_statement"}});
+      if(error)throw new Error(error.message);
+      if(response?.error)throw new Error(String(response.error));
+      setData(response?.data as TreasuryData);
+    } catch(e) {setError(e instanceof Error?e.message:"تعذر تجهيز كشف خزينة مِرسال.");}
+    finally {setBusy(false);}
+  }
+  const summary=useMemo(()=>{
+    if(!data)return null;
+    const credit=data.transactions.filter(x=>x.direction==="credit").reduce((n,x)=>n+Number(x.amount),0);
+    const debit=data.transactions.filter(x=>x.direction==="debit").reduce((n,x)=>n+Number(x.amount),0);
+    let running=Number(data.account.balance)-credit+debit;
+    const rows=data.transactions.map(tx=>{
+      running+=tx.direction==="credit"?Number(tx.amount):-Number(tx.amount);
+      return {...tx,running};
+    });
+    return {credit,debit,rows};
+  },[data]);
+  return <div className="statement-control">
+    <button type="button" className="statement-open-btn" onClick={load} disabled={busy}>{busy?"جارٍ تجهيز الكشف...":"كشف حساب خزينة مِرسال"}</button>
+    {error&&<p className="form-error" role="alert">{error}</p>}
+    {data&&summary&&<>
+      <div className="statement-actions"><span className="muted">{data.total_transactions.toLocaleString("ar-PS")} حركة مسجلة في الخزينة</span><button type="button" className="btn btn-primary" onClick={()=>window.print()}>طباعة / حفظ PDF</button></div>
+      <section className="statement-print-root" dir="rtl" lang="ar">
+        <header className="statement-brand"><Image src="/icons/mersal.svg" alt="شعار مِرسال" width={58} height={58} unoptimized/><div><h1>{data.brand.name}</h1><p>{data.brand.slogan}</p></div><div className="statement-stamp">كشف خزينة رسمي</div></header>
+        <div className="statement-title"><h2>كشف حساب خزينة الشركة</h2><span>رقم الحساب: {data.account.account_code}</span></div>
+        <div className="statement-meta"><div><small>اسم الحساب</small><b>{data.account.account_name}</b></div><div><small>العملة</small><b>{data.account.currency}</b></div><div><small>عدد الحركات</small><b>{data.total_transactions.toLocaleString("ar-PS")}</b></div><div><small>تاريخ الإصدار</small><b>{date(data.generated_at)}</b></div></div>
+        <div className="statement-summary"><div><small>إجمالي الوارد</small><b>{money(summary.credit,data.account.currency)}</b></div><div><small>إجمالي الصادر</small><b>{money(summary.debit,data.account.currency)}</b></div><div><small>الرصيد الحالي</small><b>{money(Number(data.account.balance),data.account.currency)}</b></div></div>
+        {data.truncated&&<p className="statement-warning">تنبيه: عدد الحركات يتجاوز حد العرض في هذا الكشف؛ راجع الإدارة لاستخراج تقرير تفصيلي بفترة محددة.</p>}
+        <table className="statement-table"><thead><tr><th>#</th><th>التاريخ والوقت</th><th>البيان</th><th>نوع الحركة</th><th>وارد</th><th>صادر</th><th>الرصيد بعد الحركة</th></tr></thead><tbody>{summary.rows.map((tx,index)=><tr key={tx.id}><td>{(index+1).toLocaleString("ar-PS")}</td><td>{date(tx.created_at)}</td><td>{tx.description||"حركة خزينة"}{tx.reference_id&&<small className="statement-ref">مرجع: {tx.reference_id.slice(0,8)}</small>}</td><td>{tx.kind}</td><td className="statement-credit">{tx.direction==="credit"?money(Number(tx.amount),data.account.currency):"—"}</td><td className="statement-debit">{tx.direction==="debit"?money(Number(tx.amount),data.account.currency):"—"}</td><td>{data.truncated?"—":money(tx.running,data.account.currency)}</td></tr>)}</tbody></table>
+        {!data.transactions.length&&<p className="statement-empty">لا توجد حركات مسجلة في حساب الخزينة حتى الآن.</p>}
+        <footer className="statement-footer"><div><b>مِرسال للنقليات والخدمات اللوجستية</b><span>مِرسال… طريقك الأسرع للوصول</span></div><small>كشف خزينة إلكتروني صادر من نظام مِرسال.</small></footer>
+      </section>
+    </>}
+  </div>;
+}
