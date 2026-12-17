@@ -6,3 +6,22 @@
 
 .operational-stack{display:grid;gap:18px}.ops-switch-list{display:grid;gap:0;margin-top:12px}.ops-switch-row{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:15px 0;border-bottom:1px solid var(--line)}.ops-switch-copy{display:grid;gap:5px}.ops-switch-copy b{font-size:14px;color:var(--navy)}.ops-switch-copy small{font-size:12px;color:var(--muted)}.ops-state{width:max-content;border-radius:999px;padding:3px 9px;font-size:10px;font-weight:800}.ops-state.on{background:#e5f5ec;color:#24744b}.ops-state.off{background:#fceaea;color:#a23b3b}.switch-control{width:52px;height:29px;border:0;border-radius:999px;background:#cbd0d8;padding:3px;cursor:pointer;flex:none;transition:.2s}.switch-control span{display:block;width:23px;height:23px;background:#fff;border-radius:50%;box-shadow:0 1px 3px #0002;transition:.2s}.switch-control.is-on{background:#b9975b}.switch-control.is-on span{transform:translateX(-23px)}.switch-control:disabled{opacity:.55;cursor:wait}.zone-create-form{display:grid;grid-template-columns:1.4fr 1fr 1fr auto;align-items:end;gap:10px;padding:14px 0;border-bottom:1px solid var(--line)}.zone-create-form label{display:grid;gap:6px;font-size:12px;font-weight:700}.zone-create-form input,.zone-create-form select{width:100%;border:1px solid #dfe2e6;border-radius:10px;padding:10px;background:#fff;color:var(--ink)}.zone-list{display:grid}.zone-row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:13px 0;border-bottom:1px solid var(--line)}.zone-main{display:grid;gap:4px}.zone-main b{font-size:13px}.zone-main small{font-size:11px;color:var(--muted)}.zone-controls{display:flex;gap:7px;flex-wrap:wrap;justify-content:flex-end}.zone-controls button{border:1px solid var(--line);background:var(--surface,#fff);border-radius:9px;padding:7px 10px;font-size:11px;color:var(--ink)}.zone-controls button:disabled{opacity:.5}.count-chip{background:#f2eee5;color:#806438;border-radius:999px;padding:5px 10px;font-size:11px;white-space:nowrap}
 @media(max-width:760px){.zone-create-form{grid-template-columns:1fr 1fr}.zone-create-form label:first-child{grid-column:1/-1}.zone-create-form button{grid-column:1/-1}.zone-row{align-items:flex-start;flex-direction:column}.zone-controls{justify-content:flex-start}.ops-switch-row{gap:10px}}
+
+.finance-policy{margin-top:22px;padding-top:18px;border-top:1px solid var(--line);display:grid;gap:14px}
+.finance-policy-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.finance-policy-grid label,.admin-search{display:grid;gap:7px;font-size:12px;font-weight:700;color:var(--navy)}
+.finance-policy-grid input,.finance-policy-grid select,.admin-search input,.account-controls input,.account-controls select{width:100%;border:1px solid #dfe2e6;border-radius:10px;padding:10px 11px;background:#fff;color:var(--ink);outline:none}
+.finance-policy-grid input:focus,.finance-policy-grid select:focus,.admin-search input:focus,.account-controls input:focus,.account-controls select:focus{border-color:#c5a568;box-shadow:0 0 0 3px #d6b77826}
+.ops-state.warn{background:#fff4d9;color:#8a641c}
+.admin-search{max-width:440px;margin:16px 0}
+.account-list{display:grid;margin-top:14px}
+.account-row{display:grid;grid-template-columns:minmax(180px,1fr) minmax(280px,1.2fr);gap:18px;padding:16px 0;border-top:1px solid var(--line)}
+.account-summary{display:grid;align-content:start;gap:6px}
+.account-summary b{color:var(--navy);font-size:14px}
+.account-summary small{font-size:11px;color:var(--muted);overflow-wrap:anywhere}
+.account-summary strong{color:#9b7a3e;font-size:15px}
+.account-tags{display:flex;flex-wrap:wrap;gap:6px}
+.account-controls{display:grid;grid-template-columns:1fr 1.5fr auto;gap:8px;align-items:center}
+.account-controls button{white-space:nowrap}
+@media(max-width:900px){.finance-policy-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.account-row{grid-template-columns:1fr}.account-controls{grid-template-columns:1fr 1fr}.account-controls button{grid-column:1/-1}}
+@media(max-width:520px){.finance-policy-grid{grid-template-columns:1fr}.account-controls{grid-template-columns:1fr}}
