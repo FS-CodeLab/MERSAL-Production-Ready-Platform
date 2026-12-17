@@ -62,8 +62,9 @@
  @page{size:A4 portrait;margin:10mm}
  html,body{background:#fff!important}
  body *{visibility:hidden!important}
- .statement-print-root,.statement-print-root *{visibility:visible!important}
- .statement-print-root{position:absolute!important;inset:0 auto auto 0!important;width:100%!important;border:0!important;border-radius:0!important;padding:0!important;margin:0!important;box-shadow:none!important;font-size:9px!important}
+ .statement-print-root{display:none!important;visibility:hidden!important}
+ .statement-print-root.statement-print-active,.statement-print-root.statement-print-active *{display:revert!important;visibility:visible!important}
+ .statement-print-root.statement-print-active{position:absolute!important;inset:0 auto auto 0!important;width:100%!important;border:0!important;border-radius:0!important;padding:0!important;margin:0!important;box-shadow:none!important;font-size:9px!important}
  .statement-actions,.statement-open-btn,.statement-control>.form-error{display:none!important}
  .statement-table{font-size:8px!important}
  .statement-table th,.statement-table td{padding:6px 4px!important}
