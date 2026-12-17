@@ -1,6 +1,6 @@
 import { callMersalApi } from "@/lib/api";
 import { CircleAlert } from "lucide-react";
-import { ProductForm,WalletTransferForm,WithdrawalForm,OrderStatusForm,AdminReviewQueue } from "@/components/portal-actions";
+import { ProductForm,ProductVariantForm,WalletTransferForm,WithdrawalForm,OrderStatusForm,AdminReviewQueue } from "@/components/portal-actions";
 import { OperationalSettingsPanel,MerchantOperationsPanel } from "@/components/operational-settings";
 import { AdminAccountControls,AdminWalletReversalPanel } from "@/components/admin-finance-controls";
 import { WalletStatementButton,TreasuryStatementButton } from "@/components/wallet-statement";
@@ -66,7 +66,7 @@ export async function ModulePage({module}:{module:string}){
  {module==="discover"&&data.roles?.includes("citizen")&&<CustomerStorefront products={(data.products||[]) as unknown as StorefrontProduct[]} zones={data.zones||[]} deliveryPrices={(data.delivery_prices||[]) as unknown as DeliveryPrice[]}/>}
  {module==="users"&&data.roles?.includes("admin")&&<AdminAccountControls users={data.users||[]}/>}
  {module==="accounting"&&data.roles?.includes("admin")&&<><TreasuryStatementButton/><AdminWalletReversalPanel users={data.users||[]}/></>}
- {module==="products"&&data.roles?.includes("business")&&<ProductForm/>}
+ {module==="products"&&data.roles?.includes("business")&&<><ProductForm/><ProductVariantForm products={(data.products||[]).map(p=>({id:String(p.id),name:String(p.name)}))}/></>}
  {module==="wallet"&&<><div className="metric-card"><span className="metric-label">الرصيد المتاح</span><strong>{data.wallet?new Intl.NumberFormat("ar-PS",{style:"currency",currency:data.wallet.currency||"ILS"}).format(data.wallet.balance):"لا توجد محفظة مرتبطة بهذا الدور"}</strong></div>{data.wallet&&<WalletStatementButton walletId={data.wallet.id} label="تنزيل كشف حساب المحفظة"/>}<WalletTransferForm/>{(data.roles||[]).some(r=>["captain","business"].includes(r))&&<WithdrawalForm/>}</>}
  {module==="orders"&&data.roles?.some(r=>["admin","employee"].includes(r))&&<AdminOrderAssignmentPanel orders={(data.orders||[]) as unknown as AssignmentOrder[]} captains={(data.users||[]).filter(u=>u.roles.includes("captain")&&u.account_status==="active").map(u=>({id:u.id,full_name:u.full_name,phone:u.phone}))}/>}{module==="orders"&&data.roles?.includes("captain")&&<OrderStatusForm/>}
  {module==="businesses"&&<><BusinessCategoryAdmin/><AdminReviewQueue items={data.applications||[]} kind="application"/></>}
