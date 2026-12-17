@@ -2,6 +2,7 @@
 import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
+import { normalizePalestinePhone } from "@/lib/phone";
 
 type ActionResult={data?:unknown;error?:string};
 async function runAction(payload:Record<string,unknown>):Promise<ActionResult>{
@@ -24,7 +25,7 @@ export function WalletTransferForm(){
  const [busy,setBusy]=useState(false);const [error,setError]=useState("");const [message,setMessage]=useState("");
  async function lookup(){
   setBusy(true);setError("");setMessage("");setRecipient(null);
-  try{const result=await runAction({action:"wallet.lookup_recipient",phone});setRecipient(result.data as {recipient_id:string;full_name:string;phone:string;roles:string[]});}
+  try{const result=await runAction({action:"wallet.lookup_recipient",phone:normalizePalestinePhone(phone)});setRecipient(result.data as {recipient_id:string;full_name:string;phone:string;roles:string[]});}
   catch(e){setError(e instanceof Error?e.message:"تعذر التحقق من المستلم.");}
   finally{setBusy(false);}
  }
@@ -39,7 +40,7 @@ export function WalletTransferForm(){
   <h3>تحويل داخلي آمن</h3>
   <p className="muted">حوّل من محفظتك إلى مواطن أو كابتن أو متجر داخل مِرسال. نعرض الاسم الكامل قبل خصم أي مبلغ.</p>
   <label>رقم هاتف المستلم<input value={phone} onChange={e=>{setPhone(e.target.value);setRecipient(null);}} required inputMode="tel" autoComplete="tel"/></label>
-  <button type="button" className="btn btn-secondary" disabled={busy||!phone.trim()} onClick={lookup}>{busy?"جارٍ التحقق...":"التحقق من اسم المستلم"}</button>
+  <button type="button" className="btn btn-primary beneficiary-verify-button" disabled={busy||!phone.trim()} onClick={lookup}>{busy?"جارٍ التحقق...":"التحقق من اسم المستلم"}</button>
   {recipient&&<div className="transfer-recipient-confirm"><span>تأكد من هوية المستلم قبل التحويل</span><strong>{recipient.full_name}</strong><small>{recipient.phone} • {recipient.roles.map(role=>role==="citizen"?"مواطن":role==="captain"?"كابتن":"متجر").join(" / ")}</small></div>}
   <label>المبلغ بالشيكل<input value={amount} onChange={e=>setAmount(e.target.value)} type="number" min="0.01" step="0.01" required/></label>
   <label>ملاحظة (اختياري)<input value={note} onChange={e=>setNote(e.target.value)} maxLength={180}/></label>
