@@ -14,7 +14,15 @@ Only after confirming that the base tables from migrations 001–007 (or equival
 - Verify `platform_settings`, the new `delivery_zones` columns, and the new `business_profiles` columns.
 - Verify the `mersal_zone_is_open(uuid)` function and its grants.
 
-## 3. Deploy the Edge Function
+## 3. Apply the finance and account-controls migration
+Only after migration 008 is verified and the live audit confirms the referenced base schema:
+- Review `supabase/migrations/009_accounts_commissions_wallet_controls.sql` against the live database.
+- Confirm the new profile account-status fields, account-control event log, company wallet ledger, merchant markup columns, and order financial snapshot columns.
+- Test account warning/suspension/reactivation, external withdrawal blocking, internal transfers, and citizen wallet reversal using test accounts only.
+- Confirm every reversal changes the citizen wallet and company account in one transaction and creates both transaction records.
+- Keep the merchant markup master switch disabled until the final checkout and settlement transaction is implemented and verified. Catalog price previews alone do not authorize collection of money.
+
+## 4. Deploy the Edge Function
 From a trusted terminal with Supabase CLI authenticated:
 ```bash
 supabase link --project-ref YOUR_PROJECT_REF
@@ -24,14 +32,14 @@ supabase secrets set MERSAL_PROVIDER_ENCRYPTION_KEY="GENERATE_A_LONG_RANDOM_SECR
 Supabase supplies its standard URL, anon key, and service-role key to the Edge Function runtime. Never copy the service-role key into the browser or Vercel public variables.
 The payment encryption key must be generated securely and backed up in the organization's secret manager. Do not send it in chat.
 
-## 4. Configure Vercel
+## 5. Configure Vercel
 Set these Production and Preview variables:
 - `NEXT_PUBLIC_SUPABASE_URL`
 - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
 
 Import the GitHub repository and select the rebuild branch for a preview deployment. Keep the current production domain on the existing release until all checks pass. Do not merge the rebuild PR simply to test it.
 
-## 5. Verify before opening to customers
+## 6. Verify before opening to customers
 Use separate test accounts for customer, captain, business, employee, and admin:
 - Authentication, role isolation, logout, and session expiry.
 - Cash, wallet, top-up, online payment and platform pause switches.
@@ -40,8 +48,13 @@ Use separate test accounts for customer, captain, business, employee, and admin:
 - Pause a store and verify it is hidden from the customer catalog.
 - Verify existing orders remain visible and are not cancelled by a pause.
 - Verify every admin setting change creates an audit record.
+- Warn, suspend, and reactivate citizen, captain, and merchant test accounts; verify suspended actors cannot submit top-ups, transfers, withdrawals, product changes, or order updates.
+- Disable external transfers and verify provider withdrawals are blocked while internal transfers remain governed separately.
+- Reverse part of a test citizen wallet balance and reconcile both the citizen and Mersal company account statements.
+- Verify the Arabic branded statement preview and Save as PDF output on desktop and Android.
+- Verify product markup math, merchant proceeds, Mersal fee, delivery fee, and captain earnings independently before enabling markup.
 - Test duplicate requests, concurrent actions, and insufficient wallet balance.
 - Complete end-to-end payment and settlement tests in sandbox before enabling real money.
 
-## 6. Launch gate
-The current branch includes the portal foundation and operational-control interface. It is **not yet certified for live commercial checkout**. Before accepting real orders, complete the server-side order creation transaction, multi-store order grouping, delivery dispatch, double-entry accounting and settlement, provider-specific adapters/webhooks, and end-to-end tests. Keep online payments disabled until a real provider adapter is approved and tested.
+## 7. Launch gate
+The current branch includes the portal foundation, account controls, payout switch, wallet reversal, markup settings, customer price preview, and Arabic wallet statement export. It is **not yet certified for live commercial checkout**. Before accepting real orders, complete the server-side order creation transaction, multi-store order grouping, delivery dispatch, double-entry accounting and settlement, provider-specific adapters/webhooks, and end-to-end tests. Keep online payments disabled until a real provider adapter is approved and tested.
