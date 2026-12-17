@@ -168,6 +168,8 @@ create table if not exists public.wallet_reversal_requests (
   created_at timestamptz not null default now()
 );
 alter table public.wallet_reversal_requests enable row level security;
+revoke all on table public.wallet_reversal_requests from anon, authenticated;
+grant select on table public.wallet_reversal_requests to authenticated;
 drop policy if exists wallet_reversal_requests_admin_read on public.wallet_reversal_requests;
 create policy wallet_reversal_requests_admin_read on public.wallet_reversal_requests
   for select to authenticated using (public.is_admin());
@@ -212,7 +214,8 @@ begin
     select * into v_existing from public.wallet_reversal_requests where request_key=p_request_key;
     if v_existing.actor_user_id <> auth.uid()
        or v_existing.wallet_id <> p_wallet_id
-       or v_existing.amount <> v_amount then
+       or v_existing.amount <> v_amount
+       or v_existing.reason <> left(trim(p_reason),500) then
       raise exception 'مفتاح العملية مستخدم لطلب مختلف';
     end if;
     return jsonb_build_object(
