@@ -324,11 +324,27 @@ Deno.serve(async req => {
         };
         break;
       }
+      case "wallet.lookup_recipient": {
+        requireRole("citizen", "captain", "business");
+        const phone=String(body.phone||"").trim();
+        if(!phone)throw new Error("أدخل رقم هاتف المستلم.");
+        const {data:matches,error}=await admin.from("profiles").select("id,full_name,phone,account_status").eq("phone",phone).neq("id",user.id).limit(2);
+        if(error)fail(error);
+        if(!matches||matches.length!==1)throw new Error("لم يتم العثور على مستلم واحد بهذا الرقم.");
+        const recipient=matches[0];
+        if(recipient.account_status==="suspended")throw new Error("حساب المستلم موقوف ولا يمكن استقبال التحويلات.");
+        const {data:recipientRoles,error:recipientRolesError}=await admin.from("user_roles").select("role").eq("user_id",recipient.id);
+        if(recipientRolesError)fail(recipientRolesError);
+        const allowed=(recipientRoles||[]).map((x:any)=>x.role).filter((x:string)=>["citizen","captain","business"].includes(x));
+        if(!allowed.length)throw new Error("هذا الحساب لا يملك محفظة داخلية مؤهلة للتحويل.");
+        data={recipient_id:recipient.id,full_name:recipient.full_name,phone:recipient.phone,roles:allowed};
+        break;
+      }
       case "wallet.transfer": {
         requireRole("citizen", "captain", "business");
-        const { data: result, error } = await userDb.rpc("transfer_wallet_by_phone", {
+        const { data: result, error } = await userDb.rpc("transfer_wallet_by_phone_confirmed", {
           p_recipient_phone: String(body.phone || ""), p_amount: Number(body.amount),
-          p_note: body.note || null
+          p_note: body.note || null,p_expected_recipient_id:String(body.expected_recipient_id||"")
         });
         if (error) fail(error);
         data = result;
