@@ -116,9 +116,9 @@ Deno.serve(async req => {
         deliveryPrices = pricesResult.data || [];
 
         let stats = { users: 0, orders: 0 };
-        let topups: any[] = [], withdrawals: any[] = [], applications: any[] = [], adminPaymentMethods: any[] = [];
+        let topups: any[] = [], withdrawals: any[] = [], applications: any[] = [], adminPaymentMethods: any[] = [], businesses: any[] = [];
         if (["admin", "employee"].some(role => roleNames.includes(role))) {
-          const [usersResult, ordersResult, topupsResult, withdrawalsResult, appsResult, paymentMethodsResult, allZonesResult, allPricesResult] = await Promise.all([
+          const [usersResult, ordersResult, topupsResult, withdrawalsResult, appsResult, paymentMethodsResult, allZonesResult, allPricesResult, businessesResult] = await Promise.all([
             admin.from("profiles").select("id", { count: "exact", head: true }),
             admin.from("orders").select("id", { count: "exact", head: true }),
             admin.from("topup_requests").select("id,user_id,amount,reference,receipt_path,status,created_at")
@@ -138,14 +138,14 @@ Deno.serve(async req => {
           if (appsResult.error) fail(appsResult.error);
           if (paymentMethodsResult.error) fail(paymentMethodsResult.error);
           if (allZonesResult.error) fail(allZonesResult.error);
-          if (allPricesResult.error) fail(allPricesResult.error);
+          if (allPricesResult.error) fail(allPricesResult.error);\n          if (businessesResult.error) fail(businessesResult.error);
           stats = { users: usersResult.count || 0, orders: ordersResult.count || 0 };
           topups = topupsResult.data || [];
           withdrawals = withdrawalsResult.data || [];
           applications = appsResult.data || [];
           adminPaymentMethods = paymentMethodsResult.data || [];
           zones = allZonesResult.data || [];
-          deliveryPrices = allPricesResult.data || [];
+          deliveryPrices = allPricesResult.data || [];\n          businesses = businessesResult.data || [];
         }
 
         const { data: settingRows, error: settingsError } = await admin.from("platform_settings")
@@ -174,7 +174,7 @@ Deno.serve(async req => {
         data = {
           profile, roles: roleNames, wallet, transactions, orders: orders || [],
           payment_methods: paymentMethods, professional_status: application?.status || null,
-          application, business, products, stats, topups, withdrawals, applications, admin_payment_methods: adminPaymentMethods, zones, delivery_prices: deliveryPrices, operational_settings: operationalSettings
+          application, business, products, stats, topups, withdrawals, applications, admin_payment_methods: adminPaymentMethods, zones, delivery_prices: deliveryPrices, operational_settings: operationalSettings, businesses
         };
         break;
       }
@@ -290,6 +290,21 @@ Deno.serve(async req => {
         const { data: result, error } = await admin.from("delivery_zones")
           .update({ active: body.active === true }).eq("id", body.id).select("id,active").single();
         if (error) fail(error);
+        data = result;
+        break;
+      }
+      case "admin.set_business_operations": {
+        requireRole("admin", "employee");
+        if (!body.business_id) throw new Error("معرّف المنشأة مطلوب");
+        const record: Record<string,unknown> = { updated_at:new Date().toISOString() };
+        if (typeof body.accepting_orders === "boolean") record.accepting_orders = body.accepting_orders;
+        if (typeof body.service_paused === "boolean") record.service_paused = body.service_paused;
+        if (body.pause_reason !== undefined) record.pause_reason = String(body.pause_reason || "").trim().slice(0,240) || null;
+        const { data: result, error } = await admin.from("business_profiles").update(record)
+          .eq("user_id",body.business_id)
+          .select("user_id,business_name,accepting_orders,service_paused,pause_reason").single();
+        if (error) fail(error);
+        await admin.from("audit_logs").insert({user_id:user.id,action:"admin.business_operations_updated",details:{...result,changes:record}});
         data = result;
         break;
       }
