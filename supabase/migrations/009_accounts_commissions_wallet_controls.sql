@@ -362,3 +362,45 @@ drop trigger if exists mersal_guard_business_products on public.business_product
 create trigger mersal_guard_business_products
 before insert or update or delete on public.business_products
 for each row execute function public.mersal_guard_suspended_actor();
+
+
+-- Treasury data is private to administrators; service-role routines perform mutations.
+alter table public.platform_accounts enable row level security;
+drop policy if exists platform_accounts_admin_read on public.platform_accounts;
+create policy platform_accounts_admin_read on public.platform_accounts
+  for select to authenticated using (public.is_admin());
+revoke all on table public.platform_accounts from anon, authenticated;
+grant select on table public.platform_accounts to authenticated;
+revoke all on table public.platform_account_transactions from anon, authenticated;
+grant select on table public.platform_account_transactions to authenticated;
+
+-- A catalog price preview is not sufficient to collect the fee. Keep the master
+-- switch locked until the transactional checkout/settlement implementation is certified.
+insert into public.platform_settings(setting_key,setting_value,description)
+values ('merchant_markup_checkout_ready','false'::jsonb,'لا يتم تحصيل رسوم المنتج قبل اكتمال واختبار دورة الطلب والتسوية المالية')
+on conflict(setting_key) do nothing;
+
+create or replace function public.mersal_protect_product_markup()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if auth.uid() is not null
+     and not exists (select 1 from public.user_roles where user_id=auth.uid() and role='admin')
+     and (
+       new.customer_markup_enabled is distinct from old.customer_markup_enabled
+       or new.customer_markup_mode is distinct from old.customer_markup_mode
+       or new.customer_markup_value is distinct from old.customer_markup_value
+     ) then
+    raise exception 'إعداد رسوم مِرسال على المنتجات من صلاحية مدير النظام فقط';
+  end if;
+  return new;
+end;
+$$;
+revoke all on function public.mersal_protect_product_markup() from public;
+drop trigger if exists mersal_protect_product_markup on public.business_products;
+create trigger mersal_protect_product_markup
+before update on public.business_products
+for each row execute function public.mersal_protect_product_markup();
