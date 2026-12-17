@@ -329,12 +329,12 @@ Deno.serve(async req => {
       case "professional.submit_application": {
         requireRole("citizen");
         const p = body.payload || {};
-        const { data: result, error } = await userDb.rpc("submit_professional_application", {
+        const { data: result, error } = await userDb.rpc("submit_professional_application_v2", {
           p_type: String(body.application_type || ""), p_full_name: String(p.full_name || ""),
           p_phone: String(p.phone || ""), p_business_name: p.business_name || null,
           p_business_type: p.business_type || null, p_vehicle_type: p.vehicle_type || null,
           p_city: p.city || null, p_work_zone: p.work_zone || null,
-          p_address: p.address || null, p_documents: p.documents || []
+          p_address: p.address || null, p_documents: p.documents || [], p_business_data: p.business_data || {}
         });
         if (error) fail(error);
         data = result;
