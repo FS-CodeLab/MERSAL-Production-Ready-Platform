@@ -47,6 +47,7 @@ export function AdminAccountControls({ users }: { users: ManagedUser[] }) {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const filtered = useMemo(() => users.filter(u =>
+    u.roles.some(role=>["citizen","captain","business"].includes(role)) &&
     [u.full_name,u.phone || "",u.email || "",...u.roles.map(r=>roleLabel[r] || r)]
       .join(" ").toLowerCase().includes(query.toLowerCase())
   ), [users,query]);
