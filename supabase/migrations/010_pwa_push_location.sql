@@ -32,3 +32,33 @@ create policy user_location_shares_owner_all on public.user_location_shares
   for all to authenticated using (user_id=auth.uid()) with check (user_id=auth.uid());
 comment on table public.push_subscriptions is 'Per-device Web Push subscriptions owned by the authenticated user.';
 comment on table public.user_location_shares is 'Latest user-authorized location, expires after 24 hours unless refreshed.';
+
+-- Require the recipient identity confirmed by the sender before a wallet transfer.
+create or replace function public.transfer_wallet_by_phone_confirmed(
+  p_recipient_phone text,
+  p_amount numeric,
+  p_note text,
+  p_expected_recipient_id uuid
+)
+returns uuid
+language plpgsql
+security definer
+set search_path=public
+as $$
+declare v_recipient uuid;
+begin
+  if auth.uid() is null then raise exception 'يلزم تسجيل الدخول'; end if;
+  if p_expected_recipient_id is null then raise exception 'يجب تأكيد اسم المستلم قبل التحويل'; end if;
+  select id into v_recipient from public.profiles
+    where phone=trim(p_recipient_phone) and id<>auth.uid()
+    for update;
+  if not found or v_recipient<>p_expected_recipient_id then
+    raise exception 'بيانات المستلم تغيرت. أعد التحقق من الاسم الكامل.';
+  end if;
+  return public.transfer_wallet_by_phone(p_recipient_phone,p_amount,p_note);
+end;
+$$;
+revoke all on function public.transfer_wallet_by_phone_confirmed(text,numeric,text,uuid) from public;
+grant execute on function public.transfer_wallet_by_phone_confirmed(text,numeric,text,uuid) to authenticated,service_role;
+-- Prevent bypassing the recipient-name confirmation through the legacy overload.
+revoke all on function public.transfer_wallet_by_phone(text,numeric,text) from public,anon,authenticated;
