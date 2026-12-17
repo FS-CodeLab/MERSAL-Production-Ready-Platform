@@ -72,3 +72,10 @@ Location sharing is opt-in. The address module requests geolocation only after t
 
 7. Set Supabase Edge Function secrets `MERSAL_APP_URL` (the deployed HTTPS origin) and `MERSAL_PUSH_INTERNAL_SECRET` (a long random secret matching the Vercel server environment). This authenticated internal channel dispatches order-status, wallet-transfer, top-up, withdrawal, and account-status alerts to subscribed devices.
 8. Configure Vercel server-side `SUPABASE_SERVICE_ROLE_KEY`, `VAPID_PRIVATE_KEY`, and `MERSAL_PUSH_INTERNAL_SECRET`; only the VAPID public key may be exposed as `NEXT_PUBLIC_VAPID_PUBLIC_KEY`.
+
+## First administrator invitation
+
+- Add `http://localhost:3000/auth/callback` to Supabase Auth's allowed redirect URLs for local development.
+- When sending the first administrator invitation, set its **Redirect To** URL to `http://localhost:3000/auth/callback`. Do not use the root URL; the callback page consumes the one-time invite session and lets the invited user choose a password.
+- After password setup, the account intentionally remains outside `/admin` until an operator verifies the Auth user and explicitly assigns the `admin` role by the verified Auth UUID. The automatic new-user trigger may initially assign `citizen`; remove that role when promoting the first administrator.
+- Once deployed, replace the local callback URL with the exact HTTPS production callback and add it to Supabase Auth's allowed redirect URLs. Do not send or paste invite tokens into tickets, chat, or source control.
