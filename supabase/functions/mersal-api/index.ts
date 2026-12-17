@@ -153,7 +153,7 @@ Deno.serve(async req => {
         let paymentMethods: any[] = [];
         let zones: any[] = [], deliveryPrices: any[] = [];
         if (primaryRole === "citizen") {
-          const { data: p, error: productError } = await admin.from("business_products").select("id,business_id,name,description,category,price,image_path,customer_markup_enabled,customer_markup_mode,customer_markup_value,business_profiles!inner(business_name,accepting_orders,service_paused,zone_id)").eq("active", true).eq("business_profiles.accepting_orders", true).eq("business_profiles.service_paused", false).order("created_at", { ascending: false }).limit(100);
+          const { data: p, error: productError } = await admin.from("business_products").select("id,business_id,name,description,category,price,image_path,track_inventory,stock_quantity,low_stock_threshold,unit_label,product_options,customer_markup_enabled,customer_markup_mode,customer_markup_value,business_profiles!inner(business_name,accepting_orders,service_paused,zone_id)").eq("active", true).eq("business_profiles.accepting_orders", true).eq("business_profiles.service_paused", false).order("created_at", { ascending: false }).limit(100);
           if (productError) fail(productError);
           const { data: markupRows, error: markupError } = await admin.from("platform_settings")
             .select("setting_key,setting_value").in("setting_key",["merchant_markup_enabled","merchant_markup_mode","merchant_markup_value"]);
@@ -259,7 +259,7 @@ Deno.serve(async req => {
           application = app;
         }
         if (primaryRole === "business") {
-          const { data: p, error: productError } = await admin.from("business_products").select("id,name,description,category,price,image_path,active,created_at").eq("business_id", user.id).order("created_at", { ascending: false });
+          const { data: p, error: productError } = await admin.from("business_products").select("id,name,description,category,price,image_path,active,created_at,track_inventory,stock_quantity,low_stock_threshold,unit_label,product_options").eq("business_id", user.id).order("created_at", { ascending: false });
           if (productError) fail(productError);
           products = p || [];
           const { data: b, error } = await admin.from("business_profiles")
