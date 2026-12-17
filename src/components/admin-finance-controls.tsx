@@ -121,12 +121,15 @@ export function AdminWalletReversalPanel({ users }: { users: ManagedUser[] }) {
     const reason=(reasons[user.id] || "").trim();
     if (!Number.isFinite(amount) || amount<=0) { setError("أدخل مبلغًا صحيحًا أكبر من صفر."); return; }
     if (!reason) { setError("سبب العملية العكسية إلزامي."); return; }
+    const requestKey=requestKeys[user.id]||crypto.randomUUID();
+    setRequestKeys(old=>({...old,[user.id]:requestKey}));
     setBusy(user.id); setError(""); setNotice("");
     try {
-      const result = await invoke({action:"admin.reverse_citizen_wallet",wallet_id:user.wallet!.id,amount,reason});
+      const result = await invoke({action:"admin.reverse_citizen_wallet",wallet_id:user.wallet!.id,amount,reason,request_key:requestKey});
       setNotice("تمت العملية العكسية بنجاح، وتم تسجيل الطرفين في كشف الحساب وسجل التدقيق.");
       setAmounts(old=>({...old,[user.id]:""}));
       setReasons(old=>({...old,[user.id]:""}));
+      setRequestKeys(old=>{const next={...old};delete next[user.id];return next;});
       router.refresh();
       return result;
     } catch(e) {
