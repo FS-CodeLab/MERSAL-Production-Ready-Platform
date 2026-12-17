@@ -373,7 +373,7 @@ begin
   if tg_op = 'DELETE' then return old; end if;
   return new;
 end;
-$;
+$$;
 revoke all on function public.mersal_guard_suspended_actor() from public;
 -- Trigger helper: direct invocation is not exposed to application roles.
 
