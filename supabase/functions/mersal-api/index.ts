@@ -335,7 +335,7 @@ Deno.serve(async req => {
             }
           }
           const { error } = await admin.from("platform_settings").upsert({
-            setting_key:key, setting_value:JSON.stringify(value), description:allowed[key],
+            setting_key:key, setting_value:value, description:allowed[key],
             updated_by:user.id, updated_at:new Date().toISOString()
           },{onConflict:"setting_key"});
           if (error) fail(error);
