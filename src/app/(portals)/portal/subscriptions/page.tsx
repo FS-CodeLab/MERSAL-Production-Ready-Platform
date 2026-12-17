@@ -1,2 +1,2 @@
-import { ModulePage } from "@/components/module-page";
-export default function Page(){return <ModulePage module="subscriptions"/>}
+import { redirect } from "next/navigation";
+export default function SubscriptionsDisabled(){redirect("/portal");}
