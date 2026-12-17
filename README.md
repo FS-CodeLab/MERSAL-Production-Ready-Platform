@@ -35,3 +35,7 @@ The new application shell, authentication, server-side role guards, shared navig
 
 ## Deployment
 Import the repository into Vercel, configure the two `NEXT_PUBLIC_SUPABASE_*` variables, and deploy a preview first. Configure any server-only secrets only when a reviewed server-side feature requires them.
+
+
+## Continuous integration
+The `Mersal build and ZIP` GitHub Actions workflow runs TypeScript validation, linting, a production build, and packages a ZIP artifact for each update to the rebuild branch.
