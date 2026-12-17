@@ -58,11 +58,13 @@ export async function ModulePage({module}:{module:string}){
  catch(e){return <div className="notice notice-error"><CircleAlert/><div><b>تعذر تحميل بيانات الخدمة</b><p>{e instanceof Error?e.message:"حدث خطأ."}</p></div></div>}
  const listKey=module==="orders"?"orders":module==="products"||module==="discover"?"products":module==="wallet"?"transactions":module==="businesses"?"applications":"";
  const rows=(listKey?(data[listKey]||[]):[]) as Row[];
- return <div className="dashboard-stack">\n <PushNotificationControl/>
+ return <div className="dashboard-stack">
+ <PushNotificationControl/>
  {data.profile?.account_status==="warned"&&<div className="account-notice account-notice-warning"><b>تنبيه من إدارة مِرسال</b><span>{data.profile.account_status_reason||"يرجى مراجعة الدعم."}</span></div>}
  {data.profile?.account_status==="suspended"&&<div className="account-notice account-notice-danger"><b>حسابك موقوف مؤقتًا</b><span>{data.profile.account_status_reason||"تم تعليق العمليات على حسابك."}</span></div>}
  <div className="page-intro"><span className="eyebrow">خدمات مِرسال</span><h2>{c.title}</h2><p>{c.description}</p></div>
- {module==="addresses"&&<LocationShareControl/>}\n {module==="settings"&&data.roles?.includes("admin")&&<><OperationalSettingsPanel settings={data.operational_settings||{}} zones={data.zones||[]}/><MerchantOperationsPanel businesses={data.businesses||[]} zones={data.zones||[]}/></>}
+ {module==="addresses"&&<LocationShareControl/>}
+ {module==="settings"&&data.roles?.includes("admin")&&<><OperationalSettingsPanel settings={data.operational_settings||{}} zones={data.zones||[]}/><MerchantOperationsPanel businesses={data.businesses||[]} zones={data.zones||[]}/></>}
  {module==="discover"&&data.roles?.includes("citizen")&&<CustomerStorefront products={(data.products||[]) as unknown as StorefrontProduct[]} zones={data.zones||[]} deliveryPrices={(data.delivery_prices||[]) as unknown as DeliveryPrice[]}/>}
  {module==="users"&&data.roles?.includes("admin")&&<AdminAccountControls users={data.users||[]}/>}
  {module==="accounting"&&data.roles?.includes("admin")&&<><TreasuryStatementButton/><AdminWalletReversalPanel users={data.users||[]}/></>}
@@ -72,7 +74,8 @@ export async function ModulePage({module}:{module:string}){
  {module==="businesses"&&<><BusinessCategoryAdmin/><AdminReviewQueue items={data.applications||[]} kind="application"/></>}
  {module==="coupons"&&(data.roles?.includes("admin")||data.employee_permissions?.includes("coupons.manage"))&&<AdminCouponWorkspace/>}
  {module==="security"&&data.roles?.includes("admin")&&<EmployeePermissionWorkspace/>}
- {module==="documents"&&(data.roles?.includes("admin")||data.employee_permissions?.includes("documents.review"))&&<AdminDocumentReviewWorkspace/>}\n {module==="support"&&(data.roles?.includes("admin")||data.employee_permissions?.includes("support.manage"))&&<AdminSupportWorkspace/>}
+ {module==="documents"&&(data.roles?.includes("admin")||data.employee_permissions?.includes("documents.review"))&&<AdminDocumentReviewWorkspace/>}
+ {module==="support"&&(data.roles?.includes("admin")||data.employee_permissions?.includes("support.manage"))&&<AdminSupportWorkspace/>}
  {module==="accounting"&&data.roles?.includes("admin")&&<CaptainCashRemittanceAdmin/>}
  {module==="payments"&&data.roles?.includes("admin")&&<PaymentProvidersAdmin initialMethods={(data.admin_payment_methods||[]) as Array<{id:string;name:string;account_name:string;account_number:string;instructions:string;active:boolean}>}/>}
  {module==="payments"&&<div className="panel-card"><h3>طلبات الشحن والسحب</h3><p className="muted">مراجعة الطلبات المالية متاحة من مركز الإدارة بعد تحميل بيانات الطلبات المعلقة.</p><AdminReviewQueue items={data.topups||[]} kind="topup"/><AdminReviewQueue items={data.withdrawals||[]} kind="withdrawal"/></div>}
