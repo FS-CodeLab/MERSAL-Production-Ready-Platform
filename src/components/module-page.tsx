@@ -26,7 +26,7 @@ type Zone = {id:string;name:string;active:boolean;parent_id:string|null;zone_lev
 type Business = {user_id:string;business_name:string;business_type:string;city:string|null;zone_id:string|null;accepting_orders:boolean;service_paused:boolean;pause_reason:string|null};
 type DashboardData = {
  profile?:{account_status?:string;account_status_reason?:string|null};
- roles?:string[];
+ roles?:string[];\n employee_permissions?:string[];
  wallet?:{id:string;balance:number;currency:string}|null;
  transactions?:Row[];orders?:Row[];products?:Row[];applications?:Row[];
  topups?:Row[];withdrawals?:Row[];admin_payment_methods?:Row[];
