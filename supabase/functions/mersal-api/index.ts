@@ -831,6 +831,22 @@ Deno.serve(async req => {
         break;
       }
 
+      case "admin.list_captain_cash_receivables": {
+        requireRole("admin");
+        const {data:result,error}=await userDb.rpc("admin_list_captain_cash_receivables");
+        if(error)fail(error); data=result||[]; break;
+      }
+      case "admin.record_captain_cash_remittance": {
+        requireRole("admin");
+        const {data:result,error}=await userDb.rpc("admin_record_captain_cash_remittance",{
+          p_captain_id:String(body.captain_id||""),
+          p_amount:Number(body.amount||0),
+          p_currency:String(body.currency||"ILS"),
+          p_reference:String(body.reference||""),
+          p_notes:String(body.notes||"")
+        });
+        if(error)fail(error); data=result; break;
+      }
       case "admin.list_payment_providers": {
         requireRole("admin");
         const { data: rows, error } = await admin.from("payment_provider_configs")
