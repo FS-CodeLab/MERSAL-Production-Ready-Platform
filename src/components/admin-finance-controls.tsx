@@ -98,7 +98,7 @@ export function AdminAccountControls({ users }: { users: ManagedUser[] }) {
           <div className="account-controls">
             <select value={value.status} onChange={e=>setDrafts(old=>({...old,[user.id]:{...value,status:e.target.value}}))}>
               <option value="active">تفعيل الحساب</option>
-              <option value="warned">إرسال تحذير</option>
+              <option value="warned">تسجيل تحذير وإظهاره للحساب</option>
               <option value="suspended">إيقاف الحساب</option>
             </select>
             <input value={value.reason} onChange={e=>setDrafts(old=>({...old,[user.id]:{...value,reason:e.target.value}}))} placeholder="سبب الإجراء (إلزامي)" maxLength={500}/>
