@@ -30,7 +30,6 @@ export function WalletTransferForm(){
  }
  async function transfer(e:FormEvent<HTMLFormElement>){
   e.preventDefault();if(!recipient){setError("تحقق من اسم المستلم أولاً.");return;}
-  if(!window.confirm("تأكيد التحويل إلى: "+recipient.full_name+"؟"))return;
   setBusy(true);setError("");setMessage("");
   try{await runAction({action:"wallet.transfer",phone:recipient.phone,expected_recipient_id:recipient.recipient_id,amount:Number(amount),note});setMessage("تم تنفيذ التحويل بنجاح وتسجيله في كشف الحساب.");setPhone("");setAmount("");setNote("");setRecipient(null);router.refresh();}
   catch(e){setError(e instanceof Error?e.message:"تعذر تنفيذ التحويل.");}
