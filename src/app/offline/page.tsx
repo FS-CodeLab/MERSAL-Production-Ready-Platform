@@ -1,0 +1,1 @@
+export default function OfflinePage(){return <main className="auth-page" dir="rtl"><section className="auth-card"><span className="brand-mark">م</span><h1>أنت غير متصل بالإنترنت</h1><p>تحقق من الاتصال ثم أعد المحاولة. لا يمكن تنفيذ عمليات الدفع أو المحفظة دون اتصال.</p></section></main>}

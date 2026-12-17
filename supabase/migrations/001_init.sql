@@ -49,9 +49,19 @@ create or replace function public.request_withdrawal(p_amount numeric,p_provider
  insert into public.wallet_transactions(wallet_id,amount,direction,kind) values(w.id,p_amount,'debit','withdrawal_hold');
  insert into public.withdrawal_requests(user_id,amount,provider,destination) values(auth.uid(),p_amount,p_provider,p_destination) returning id into v; return v; end $$;
 create or replace function public.assign_order_secure(p_order_id uuid,p_captain_id uuid,p_actor_id uuid) returns void language plpgsql security definer set search_path=public as $$ begin
- if not exists(select 1 from public.user_roles where user_id=p_actor_id and role in ('admin','employee')) then raise exception 'forbidden'; end if;
- update public.orders set captain_id=p_captain_id,status='assigned' where id=p_order_id and status in ('pending','accepted','ready'); if not found then raise exception 'order unavailable'; end if;
- insert into public.order_status_history(order_id,new_status,changed_by) values(p_order_id,'assigned',p_actor_id); end $$;
+ if auth.uid() is null or p_actor_id is distinct from auth.uid()
+    or not exists(select 1 from public.user_roles where user_id=auth.uid() and role in ('admin','employee')) then
+   raise exception 'forbidden';
+ end if;
+ if not exists(select 1 from public.user_roles ur join public.profiles p on p.id=ur.user_id
+   where ur.user_id=p_captain_id and ur.role='captain' and coalesce(p.account_status,'active')='active') then
+   raise exception 'captain unavailable';
+ end if;
+ update public.orders set captain_id=p_captain_id,status='assigned'
+ where id=p_order_id and status in ('pending','accepted','ready');
+ if not found then raise exception 'order unavailable'; end if;
+ insert into public.order_status_history(order_id,new_status,changed_by) values(p_order_id,'assigned',auth.uid());
+end $$;
 create or replace function public.update_order_status_secure(p_order_id uuid,p_new_status text,p_note text default null) returns void language plpgsql security definer set search_path=public as $$ declare o public.orders; begin
  select * into o from public.orders where id=p_order_id for update; if not found then raise exception 'not found'; end if;
  if not (public.is_admin() or (o.captain_id=auth.uid() and p_new_status in ('picked_up','on_the_way','delivered')) or (o.business_id=auth.uid() and p_new_status in ('accepted','preparing','ready','rejected'))) then raise exception 'forbidden'; end if;

@@ -1,0 +1,66 @@
+import { callMersalApi } from "@/lib/api";
+import { CircleAlert } from "lucide-react";
+import { ProductForm,WalletTransferForm,WithdrawalForm,OrderStatusForm,AdminReviewQueue } from "@/components/portal-actions";
+import { OperationalSettingsPanel,MerchantOperationsPanel } from "@/components/operational-settings";
+import { AdminAccountControls,AdminWalletReversalPanel } from "@/components/admin-finance-controls";
+import { WalletStatementButton,TreasuryStatementButton } from "@/components/wallet-statement";
+import { PushNotificationControl,LocationShareControl } from "@/components/device-permissions";
+
+type Row = Record<string, unknown> & { business_profiles?: { business_name?: string } };
+type ManagedUser = {
+ id:string;full_name:string;phone:string|null;email:string|null;roles:string[];
+ account_status:"active"|"warned"|"suspended";account_status_reason:string|null;account_status_until:string|null;
+ wallet:{id:string;balance:number;currency:string}|null;
+ wallets?:Array<{id:string;balance:number;currency:string;wallet_type:string}>;
+};
+type Zone = {id:string;name:string;active:boolean;parent_id:string|null;zone_level:"city"|"area"|"neighborhood"|"street";accepting_orders:boolean;service_paused:boolean;pause_reason?:string|null};
+type Business = {user_id:string;business_name:string;business_type:string;city:string|null;accepting_orders:boolean;service_paused:boolean;pause_reason:string|null};
+type DashboardData = {
+ profile?:{account_status?:string;account_status_reason?:string|null};
+ roles?:string[];
+ wallet?:{id:string;balance:number;currency:string}|null;
+ transactions?:Row[];orders?:Row[];products?:Row[];applications?:Row[];
+ topups?:Row[];withdrawals?:Row[];admin_payment_methods?:Row[];
+ operational_settings?:Record<string,unknown>;zones?:Zone[];businesses?:Business[];users?:ManagedUser[];
+ [key:string]:unknown;
+};
+const configs:Record<string,{title:string;description:string;headers:string[]}>={
+ orders:{title:"إدارة الطلبات",description:"الطلبات المرتبطة بحسابك وصلاحياتك.",headers:["رقم الطلب","الحالة","الإجمالي","تاريخ الإنشاء"]},
+ products:{title:"المنتجات والمخزون",description:"إدارة كتالوج المنشأة والمنتجات النشطة.",headers:["اسم المنتج","التصنيف","السعر","الحالة"]},
+ wallet:{title:"المحفظة والحركات",description:"عرض الرصيد والحركات المسجلة في محفظتك.",headers:["الوصف","نوع الحركة","المبلغ","التاريخ"]},
+ discover:{title:"اكتشف المتاجر",description:"المنشآت والمنتجات المتاحة للطلب.",headers:["المنتج","المنشأة","التصنيف","السعر"]},
+ addresses:{title:"عناويني",description:"إدارة عناوين التوصيل المحفوظة.",headers:[]},
+ business:{title:"إدارة المنشأة",description:"بيانات نشاطك ومنتجاتك وطلباتك.",headers:[]},
+ captain:{title:"مهام التوصيل",description:"طلبات التوصيل المسندة إلى حسابك.",headers:[]},
+ subscriptions:{title:"الاشتراكات",description:"إدارة باقة المنشأة وحالة الاشتراك.",headers:[]},
+ users:{title:"المستخدمون",description:"إدارة الحسابات والأدوار وفق صلاحيات الإدارة.",headers:[]},
+ businesses:{title:"المنشآت والكباتن",description:"مراجعة حسابات مقدمي الخدمات وطلبات الانضمام.",headers:[]},
+ accounting:{title:"المحاسبة والتسويات",description:"وحدة المحاسبة المزدوجة والتسويات المالية.",headers:[]},
+ payments:{title:"مزودو الدفع",description:"إعدادات الدفع وعمليات المزودين وسجلات المطابقة.",headers:[]},
+ coupons:{title:"الكوبونات والعروض",description:"إدارة رموز الخصم وقواعد استخدامها.",headers:[]},
+ support:{title:"الدعم الفني",description:"متابعة طلبات الدعم وملاحظات المستخدمين.",headers:[]},
+ security:{title:"الصلاحيات وسجل التدقيق",description:"مراجعة أدوار المستخدمين والأحداث الحساسة.",headers:[]},
+ settings:{title:"إعدادات المنصة",description:"إعدادات التشغيل العامة والمناطق والتسعير.",headers:[]}
+};
+export async function ModulePage({module}:{module:string}){
+ const c=configs[module]||{title:"الخدمة",description:"",headers:[]};
+ let data:DashboardData;
+ try{data=await callMersalApi<DashboardData>({action:"dashboard"});}
+ catch(e){return <div className="notice notice-error"><CircleAlert/><div><b>تعذر تحميل بيانات الخدمة</b><p>{e instanceof Error?e.message:"حدث خطأ."}</p></div></div>}
+ const listKey=module==="orders"?"orders":module==="products"||module==="discover"?"products":module==="wallet"?"transactions":module==="businesses"?"applications":"";
+ const rows=(listKey?(data[listKey]||[]):[]) as Row[];
+ return <div className="dashboard-stack">\n <PushNotificationControl/>
+ {data.profile?.account_status==="warned"&&<div className="account-notice account-notice-warning"><b>تنبيه من إدارة مِرسال</b><span>{data.profile.account_status_reason||"يرجى مراجعة الدعم."}</span></div>}
+ {data.profile?.account_status==="suspended"&&<div className="account-notice account-notice-danger"><b>حسابك موقوف مؤقتًا</b><span>{data.profile.account_status_reason||"تم تعليق العمليات على حسابك."}</span></div>}
+ <div className="page-intro"><span className="eyebrow">خدمات مِرسال</span><h2>{c.title}</h2><p>{c.description}</p></div>
+ {module==="addresses"&&<LocationShareControl/>}\n {module==="settings"&&data.roles?.includes("admin")&&<><OperationalSettingsPanel settings={data.operational_settings||{}} zones={data.zones||[]}/><MerchantOperationsPanel businesses={data.businesses||[]}/></>}
+ {module==="users"&&data.roles?.includes("admin")&&<AdminAccountControls users={data.users||[]}/>}
+ {module==="accounting"&&data.roles?.includes("admin")&&<><TreasuryStatementButton/><AdminWalletReversalPanel users={data.users||[]}/></>}
+ {module==="products"&&data.roles?.includes("business")&&<ProductForm/>}
+ {module==="wallet"&&<><div className="metric-card"><span className="metric-label">الرصيد المتاح</span><strong>{data.wallet?new Intl.NumberFormat("ar-PS",{style:"currency",currency:data.wallet.currency||"ILS"}).format(data.wallet.balance):"لا توجد محفظة مرتبطة بهذا الدور"}</strong></div>{data.wallet&&<WalletStatementButton walletId={data.wallet.id} label="تنزيل كشف حساب المحفظة"/>}<WalletTransferForm/>{(data.roles||[]).some(r=>["captain","business"].includes(r))&&<WithdrawalForm/>}</>}
+ {module==="orders"&&<OrderStatusForm/>}
+ {module==="businesses"&&<AdminReviewQueue items={data.applications||[]} kind="application"/>}
+ {module==="payments"&&<div className="panel-card"><h3>طلبات الشحن والسحب</h3><p className="muted">مراجعة الطلبات المالية متاحة من مركز الإدارة بعد تحميل بيانات الطلبات المعلقة.</p><AdminReviewQueue items={data.topups||[]} kind="topup"/><AdminReviewQueue items={data.withdrawals||[]} kind="withdrawal"/></div>}
+ {rows.length>0?<div className="table-wrap"><table><thead><tr>{c.headers.map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>{rows.map((r,i)=><tr key={String(r.id||i)}>{module==="discover"?<><td>{String(r.name||"—")}</td><td>{String(r.business_profiles?.business_name||"—")}</td><td>{String(r.category||"—")}</td><td><b>{new Intl.NumberFormat("ar-PS",{style:"currency",currency:"ILS"}).format(Number(r.customer_price??r.price??0))}</b>{Number(r.merchant_markup||0)>0&&<small className="catalog-price-note">سعر المتجر {Number(r.price).toFixed(2)} + رسوم مِرسال {Number(r.merchant_markup).toFixed(2)}</small>}</td></>:<><td>{String(r.name||r.description||r.id||"—")}</td><td>{String(r.status||r.category||r.kind||"—")}</td><td>{String(r.total??r.price??r.amount??"—")}</td><td>{String(r.created_at||r.active||"—")}</td></>}</tr>)}</tbody></table></div>:<div className="panel-card"><h3>بيانات الوحدة</h3><p className="muted">{module==="products"?"أضف منتجاتك من النموذج أعلاه.":module==="wallet"?"تظهر الحركات هنا عند توفرها في حسابك.":"لا توجد سجلات لعرضها حاليًا، أو أن الوحدة تحتاج استكمال الربط بعد تدقيق قاعدة البيانات."}</p></div>}
+ </div>;
+}

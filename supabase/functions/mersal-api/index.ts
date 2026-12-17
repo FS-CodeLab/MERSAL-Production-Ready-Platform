@@ -26,6 +26,17 @@ async function encryptProviderSecret(secret: string): Promise<string> {
 
 const fail = (e: any): never => { throw new Error(e?.message || "تعذر تنفيذ العملية"); };
 
+async function sendUserPush(userId:string,title:string,message:string,urlPath="/") {
+  const appUrl=Deno.env.get("MERSAL_APP_URL");
+  const secret=Deno.env.get("MERSAL_PUSH_INTERNAL_SECRET");
+  if(!appUrl||!secret)return;
+  try {
+    const endpoint=new URL("/api/push/send",appUrl).toString();
+    const response=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+secret},body:JSON.stringify({user_id:userId,title,body:message,url:urlPath})});
+    if(!response.ok)console.error("Mersal push delivery failed",response.status,await response.text());
+  } catch(error) { console.error("Mersal push delivery error",error); }
+}
+
 Deno.serve(async req => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return out({ error: "Method not allowed" }, 405);
@@ -45,6 +56,13 @@ Deno.serve(async req => {
     if (rolesError) fail(rolesError);
     const roleNames = (roles || []).map((x: any) => x.role);
     const body = await req.json();
+    const { data: actorProfile, error: actorProfileError } = await admin.from("profiles")
+      .select("account_status,account_status_reason,account_status_until").eq("id", user.id).single();
+    if (actorProfileError) fail(actorProfileError);
+    if (actorProfile?.account_status === "suspended" && !roleNames.includes("admin")
+        && !["me","dashboard","wallet.statement"].includes(String(body.action))) {
+      throw new Error("حسابك موقوف مؤقتًا من إدارة مِرسال. راجع سبب الإيقاف أو تواصل مع الدعم.");
+    }
     const requireRole = (...allowed: string[]) => {
       if (!allowed.some(x => roleNames.includes(x))) throw new Error("لا تملك الصلاحية");
     };
@@ -60,7 +78,7 @@ Deno.serve(async req => {
       }
       case "dashboard": {
         const { data: profile, error: profileError } = await admin.from("profiles")
-          .select("id,full_name,phone,email,created_at").eq("id", user.id).single();
+          .select("id,full_name,phone,email,created_at,account_status,account_status_reason,account_status_until").eq("id", user.id).single();
         if (profileError) fail(profileError);
 
         const primaryRole = ["admin", "employee", "captain", "business", "citizen"]
@@ -96,9 +114,23 @@ Deno.serve(async req => {
         let paymentMethods: any[] = [];
         let zones: any[] = [], deliveryPrices: any[] = [];
         if (primaryRole === "citizen") {
-          const { data: p, error: productError } = await admin.from("business_products").select("id,business_id,name,description,category,price,image_path,business_profiles(business_name)").eq("active", true).order("created_at", { ascending: false }).limit(100);
+          const { data: p, error: productError } = await admin.from("business_products").select("id,business_id,name,description,category,price,image_path,customer_markup_enabled,customer_markup_mode,customer_markup_value,business_profiles!inner(business_name,accepting_orders,service_paused)").eq("active", true).eq("business_profiles.accepting_orders", true).eq("business_profiles.service_paused", false).order("created_at", { ascending: false }).limit(100);
           if (productError) fail(productError);
-          products = p || [];
+          const { data: markupRows, error: markupError } = await admin.from("platform_settings")
+            .select("setting_key,setting_value").in("setting_key",["merchant_markup_enabled","merchant_markup_mode","merchant_markup_value"]);
+          if (markupError) fail(markupError);
+          const markupSettings:Record<string,any> = Object.fromEntries((markupRows||[]).map((x:any)=>[x.setting_key,x.setting_value]));
+          const globalMarkupEnabled = markupSettings.merchant_markup_enabled === true;
+          const globalMarkupMode = markupSettings.merchant_markup_mode === "percent" ? "percent" : "fixed";
+          const globalMarkupValue = Math.max(0,Number(markupSettings.merchant_markup_value ?? 0));
+          products = (p || []).map((product:any) => {
+            const base = Number(product.price);
+            const enabled = globalMarkupEnabled && product.customer_markup_enabled !== false;
+            const mode = product.customer_markup_mode || globalMarkupMode;
+            const value = product.customer_markup_value == null ? globalMarkupValue : Math.max(0,Number(product.customer_markup_value));
+            const markup = enabled ? (mode === "percent" ? base * value / 100 : value) : 0;
+            return {...product,merchant_markup:Number(markup.toFixed(2)),customer_price:Number((base+markup).toFixed(2))};
+          });
           const { data: methods, error: methodsError } = await admin.from("payment_methods")
             .select("id,name,account_name,account_number,instructions")
             .eq("active", true).order("name");
@@ -107,18 +139,26 @@ Deno.serve(async req => {
         }
         const isAdmin = ["admin", "employee"].some(role => roleNames.includes(role));
         const [zonesResult, pricesResult] = await Promise.all([
-          admin.from("delivery_zones").select("id,name,active").eq("active", true).order("name"),
+          admin.from("delivery_zones").select("id,name,active,parent_id,zone_level,accepting_orders,service_paused,pause_reason,sort_order").eq("active", true).eq("accepting_orders", true).eq("service_paused", false).order("sort_order").order("name"),
           admin.from("delivery_prices").select("id,from_zone,to_zone,price,included_km,extra_km_rate,minimum_fee,active").eq("active", true)
         ]);
         if (zonesResult.error) fail(zonesResult.error);
         if (pricesResult.error) fail(pricesResult.error);
         zones = zonesResult.data || [];
+        if (primaryRole === "citizen" && zones.length) {
+          const availability = await Promise.all(zones.map(async (zone:any) => {
+            const { data: open, error } = await admin.rpc("mersal_zone_is_open", { p_zone_id: zone.id });
+            if (error) fail(error);
+            return open === true;
+          }));
+          zones = zones.filter((_:any,index:number) => availability[index]);
+        }
         deliveryPrices = pricesResult.data || [];
 
         let stats = { users: 0, orders: 0 };
-        let topups: any[] = [], withdrawals: any[] = [], applications: any[] = [], adminPaymentMethods: any[] = [];
+        let topups: any[] = [], withdrawals: any[] = [], applications: any[] = [], adminPaymentMethods: any[] = [], businesses: any[] = [], users: any[] = [];
         if (["admin", "employee"].some(role => roleNames.includes(role))) {
-          const [usersResult, ordersResult, topupsResult, withdrawalsResult, appsResult, paymentMethodsResult, allZonesResult, allPricesResult] = await Promise.all([
+          const [usersResult, ordersResult, topupsResult, withdrawalsResult, appsResult, paymentMethodsResult, allZonesResult, allPricesResult, businessesResult] = await Promise.all([
             admin.from("profiles").select("id", { count: "exact", head: true }),
             admin.from("orders").select("id", { count: "exact", head: true }),
             admin.from("topup_requests").select("id,user_id,amount,reference,receipt_path,status,created_at")
@@ -128,8 +168,9 @@ Deno.serve(async req => {
             admin.from("professional_applications").select("id,user_id,application_type,full_name,phone,business_name,business_type,vehicle_type,city,work_zone,address,documents,status,created_at")
               .eq("status", "pending").order("created_at", { ascending: true }).limit(50),
             admin.from("payment_methods").select("id,name,account_name,account_number,instructions,active").order("name"),
-            admin.from("delivery_zones").select("id,name,active").order("name"),
-            admin.from("delivery_prices").select("id,from_zone,to_zone,price,included_km,extra_km_rate,minimum_fee,active").order("from_zone")
+            admin.from("delivery_zones").select("id,name,active,parent_id,zone_level,accepting_orders,service_paused,pause_reason,sort_order").order("sort_order").order("name"),
+            admin.from("delivery_prices").select("id,from_zone,to_zone,price,included_km,extra_km_rate,minimum_fee,active").order("from_zone"),
+            admin.from("business_profiles").select("user_id,business_name,business_type,city,accepting_orders,service_paused,pause_reason").order("business_name")
           ]);
           if (usersResult.error) fail(usersResult.error);
           if (ordersResult.error) fail(ordersResult.error);
@@ -139,6 +180,7 @@ Deno.serve(async req => {
           if (paymentMethodsResult.error) fail(paymentMethodsResult.error);
           if (allZonesResult.error) fail(allZonesResult.error);
           if (allPricesResult.error) fail(allPricesResult.error);
+          if (businessesResult.error) fail(businessesResult.error);
           stats = { users: usersResult.count || 0, orders: ordersResult.count || 0 };
           topups = topupsResult.data || [];
           withdrawals = withdrawalsResult.data || [];
@@ -146,7 +188,28 @@ Deno.serve(async req => {
           adminPaymentMethods = paymentMethodsResult.data || [];
           zones = allZonesResult.data || [];
           deliveryPrices = allPricesResult.data || [];
+          businesses = businessesResult.data || [];
+          const [profilesResult, roleRowsResult, allWalletsResult] = await Promise.all([
+            admin.from("profiles").select("id,full_name,phone,email,created_at,account_status,account_status_reason,account_status_until").order("created_at",{ascending:false}).limit(250),
+            admin.from("user_roles").select("user_id,role").limit(1000),
+            admin.from("wallets").select("owner_id,id,balance,currency,wallet_type").limit(750)
+          ]);
+          if (profilesResult.error) fail(profilesResult.error);
+          if (roleRowsResult.error) fail(roleRowsResult.error);
+          if (allWalletsResult.error) fail(allWalletsResult.error);
+          users = (profilesResult.data || []).map((p:any) => ({
+            ...p,
+            roles: (roleRowsResult.data || []).filter((r:any)=>r.user_id===p.id).map((r:any)=>r.role),
+            wallets: (allWalletsResult.data || []).filter((w:any)=>w.owner_id===p.id),
+            wallet: (allWalletsResult.data || []).find((w:any)=>w.owner_id===p.id && w.wallet_type==="citizen") || null
+          }));
         }
+
+        const { data: settingRows, error: settingsError } = await admin.from("platform_settings")
+          .select("setting_key,setting_value,description,updated_at").order("setting_key");
+        if (settingsError && settingsError.code !== "42P01") fail(settingsError);
+        const operationalSettings: Record<string, unknown> = {};
+        for (const setting of settingRows || []) operationalSettings[setting.setting_key] = setting.setting_value;
 
         let application: any = null, business: any = null;
         if (primaryRole === "captain" || primaryRole === "business") {
@@ -168,12 +231,15 @@ Deno.serve(async req => {
         data = {
           profile, roles: roleNames, wallet, transactions, orders: orders || [],
           payment_methods: paymentMethods, professional_status: application?.status || null,
-          application, business, products, stats, topups, withdrawals, applications, admin_payment_methods: adminPaymentMethods, zones, delivery_prices: deliveryPrices
+          application, business, products, stats, topups, withdrawals, applications, admin_payment_methods: adminPaymentMethods, zones, delivery_prices: deliveryPrices, operational_settings: operationalSettings, businesses, users
         };
         break;
       }
       case "citizen.submit_topup": {
         requireRole("citizen");
+        const { data: topupSetting, error: topupSettingError } = await admin.from("platform_settings").select("setting_value").eq("setting_key","manual_topups_enabled").maybeSingle();
+        if (topupSettingError) fail(topupSettingError);
+        if (topupSetting?.setting_value === false) throw new Error("طلبات شحن المحافظ متوقفة مؤقتًا من الإدارة.");
         const { data: result, error } = await userDb.rpc("submit_manual_topup", {
           p_amount: Number(body.amount), p_method_id: body.method_id || null,
           p_receipt_path: String(body.receipt_path || ""), p_reference: body.reference || null
@@ -212,14 +278,125 @@ Deno.serve(async req => {
           p_order_id: body.order_id, p_new_status: body.status, p_note: body.note || null
         });
         if (error) fail(error);
+        const {data:changedOrder}=await admin.from("orders").select("citizen_id,captain_id,business_id,status").eq("id",body.order_id).maybeSingle();
+        if(changedOrder){
+          const recipients=[...new Set([changedOrder.citizen_id,changedOrder.captain_id,changedOrder.business_id].filter((x:any)=>typeof x==="string"))] as string[];
+          const statusLabel=String(body.status||"تم تحديث الطلب");
+          await Promise.all(recipients.map(async id=>{
+            const {data:recipientRoles}=await admin.from("user_roles").select("role").eq("user_id",id);
+            const portalPath=(recipientRoles||[]).some((x:any)=>x.role==="citizen")?"/customer/orders":"/portal/orders";
+            await sendUserPush(id,"تحديث طلب مِرسال","تم تحديث حالة الطلب: "+statusLabel,portalPath);
+          }));
+        }
         data = result;
+        break;
+      }
+      case "admin.platform_statement": {
+        requireRole("admin");
+        let accountQuery = admin.from("platform_accounts").select("id,account_code,account_name,currency,balance,active");
+        if (body.account_id) accountQuery = accountQuery.eq("id",String(body.account_id));
+        else accountQuery = accountQuery.eq("account_code","company_wallet");
+        const { data: treasury, error: treasuryError } = await accountQuery.maybeSingle();
+        if (treasuryError) fail(treasuryError);
+        if (!treasury) throw new Error("حساب خزينة مِرسال غير موجود");
+        const { data: treasuryRows, error: treasuryRowsError, count: treasuryCount } = await admin.from("platform_account_transactions")
+          .select("id,amount,direction,kind,reference_id,description,created_at",{count:"exact"})
+          .eq("platform_account_id",treasury.id).order("created_at",{ascending:false}).limit(5000);
+        if (treasuryRowsError) fail(treasuryRowsError);
+        data = {
+          account:treasury,
+          transactions:(treasuryRows||[]).reverse(),
+          total_transactions:treasuryCount||0,
+          truncated:(treasuryCount||0)>5000,
+          generated_at:new Date().toISOString(),
+          brand:{name:"مِرسال للنقليات والخدمات اللوجستية",slogan:"مِرسال… طريقك الأسرع للوصول"}
+        };
+        break;
+      }
+      case "wallet.statement": {
+        const isAdministrator = roleNames.includes("admin");
+        const targetUserId = isAdministrator && body.user_id ? String(body.user_id) : user.id;
+        if (!isAdministrator && targetUserId !== user.id) throw new Error("لا يمكنك عرض كشف حساب مستخدم آخر");
+        let walletQuery = admin.from("wallets").select("id,owner_id,wallet_type,balance,currency");
+        if (body.wallet_id) walletQuery = walletQuery.eq("id",String(body.wallet_id)).eq("owner_id",targetUserId);
+        else {
+          const requestedType = String(body.wallet_type || "citizen");
+          if (!isAdministrator && !roleNames.includes(requestedType)) throw new Error("نوع المحفظة غير متاح لهذا الحساب");
+          walletQuery = walletQuery.eq("owner_id",targetUserId).eq("wallet_type",requestedType);
+        }
+        const { data: statementWallet, error: statementWalletError } = await walletQuery.maybeSingle();
+        if (statementWalletError) fail(statementWalletError);
+        if (!statementWallet) throw new Error("المحفظة المطلوبة غير موجودة");
+        const { data: statementProfile, error: statementProfileError } = await admin.from("profiles")
+          .select("id,full_name,phone,email").eq("id",targetUserId).single();
+        if (statementProfileError) fail(statementProfileError);
+        const { data: statementRows, error: statementRowsError, count: statementCount } = await admin.from("wallet_transactions")
+          .select("id,amount,direction,kind,reference_id,description,created_at",{count:"exact"})
+          .eq("wallet_id",statementWallet.id).order("created_at",{ascending:false}).limit(5000);
+        if (statementRowsError) fail(statementRowsError);
+        data = {
+          profile: statementProfile,
+          wallet: statementWallet,
+          transactions: (statementRows || []).reverse(),
+          total_transactions: statementCount || 0,
+          truncated: (statementCount || 0) > 5000,
+          generated_at: new Date().toISOString(),
+          brand: { name:"مِرسال للنقليات والخدمات اللوجستية", slogan:"مِرسال… طريقك الأسرع للوصول" }
+        };
+        break;
+      }
+      case "wallet.lookup_recipient": {
+        requireRole("citizen", "captain", "business");
+        const phone=String(body.phone||"").trim();
+        if(!phone)throw new Error("أدخل رقم هاتف المستلم.");
+        const {data:matches,error}=await admin.from("profiles").select("id,full_name,phone,account_status").eq("phone",phone).neq("id",user.id).limit(2);
+        if(error)fail(error);
+        if(!matches||matches.length!==1)throw new Error("لم يتم العثور على مستلم واحد بهذا الرقم.");
+        const recipient=matches[0];
+        if(recipient.account_status==="suspended")throw new Error("حساب المستلم موقوف ولا يمكن استقبال التحويلات.");
+        const {data:recipientRoles,error:recipientRolesError}=await admin.from("user_roles").select("role").eq("user_id",recipient.id);
+        if(recipientRolesError)fail(recipientRolesError);
+        const allowed=(recipientRoles||[]).map((x:any)=>x.role).filter((x:string)=>["citizen","captain","business"].includes(x));
+        if(!allowed.length)throw new Error("هذا الحساب لا يملك محفظة داخلية مؤهلة للتحويل.");
+        data={recipient_id:recipient.id,full_name:recipient.full_name,phone:recipient.phone,roles:allowed};
         break;
       }
       case "wallet.transfer": {
         requireRole("citizen", "captain", "business");
-        const { data: result, error } = await userDb.rpc("transfer_wallet_by_phone", {
+        const { data: result, error } = await userDb.rpc("transfer_wallet_by_phone_confirmed", {
           p_recipient_phone: String(body.phone || ""), p_amount: Number(body.amount),
-          p_note: body.note || null
+          p_note: body.note || null,p_expected_recipient_id:String(body.expected_recipient_id||"")
+        });
+        if (error) fail(error);
+        const {data:transferRow}=await admin.from("wallet_transfers").select("recipient_user_id").eq("id",result).maybeSingle();
+        if(transferRow?.recipient_user_id){
+          const {data:recipientRoles}=await admin.from("user_roles").select("role").eq("user_id",transferRow.recipient_user_id);
+          const recipientPath=(recipientRoles||[]).some((x:any)=>x.role==="citizen")?"/customer/wallet":"/portal/wallet";
+          await sendUserPush(transferRow.recipient_user_id,"تحويل وارد إلى محفظتك","تم استلام تحويل داخلي جديد في محفظتك.",recipientPath);
+        }
+        data = result;
+        break;
+      }
+      case "admin.set_account_status": {
+        requireRole("admin");
+        const { data: result, error } = await userDb.rpc("admin_set_account_status", {
+          p_user_id: String(body.user_id || ""),
+          p_status: String(body.status || ""),
+          p_reason: String(body.reason || ""),
+          p_until: body.until || null
+        });
+        if (error) fail(error);
+        await sendUserPush(String(body.user_id||""),"تحديث حالة حسابك","تم تحديث حالة حسابك في مِرسال: "+String(body.status||""),"/");
+        data = { event_id: result };
+        break;
+      }
+      case "admin.reverse_citizen_wallet": {
+        requireRole("admin");
+        const { data: result, error } = await userDb.rpc("mersal_admin_reverse_citizen_wallet", {
+          p_wallet_id: String(body.wallet_id || ""),
+          p_amount: Number(body.amount),
+          p_reason: String(body.reason || ""),
+          p_request_key: String(body.request_key || "")
         });
         if (error) fail(error);
         data = result;
@@ -234,6 +411,8 @@ Deno.serve(async req => {
           : { p_request_id: body.request_id, p_reason: String(body.reason || "") };
         const { data: result, error } = await userDb.rpc(rpc, args);
         if (error) fail(error);
+        const {data:topup}=await admin.from("topup_requests").select("user_id").eq("id",body.request_id).maybeSingle();
+        if(topup?.user_id)await sendUserPush(topup.user_id,"تحديث طلب شحن المحفظة",approved?"تم اعتماد طلب شحن محفظتك.":"تم رفض طلب شحن المحفظة. راجع التفاصيل من حسابك.","/customer/wallet");
         data = result;
         break;
       }
@@ -268,9 +447,13 @@ Deno.serve(async req => {
         requireRole("admin", "employee");
         const name = String(body.name || "").trim();
         if (!name) throw new Error("اسم المنطقة مطلوب");
+        const zoneLevel = ["city","area","neighborhood","street"].includes(String(body.zone_level)) ? String(body.zone_level) : "area";
+        const record: Record<string,unknown> = { name, active: body.active !== false, zone_level: zoneLevel,
+          accepting_orders: body.accepting_orders !== false, service_paused: body.service_paused === true,
+          parent_id: body.parent_id || null, updated_at: new Date().toISOString() };
         const { data: result, error } = await admin.from("delivery_zones")
-          .upsert({ name, active: body.active !== false }, { onConflict: "name" })
-          .select("id,name,active").single();
+          .upsert(record, { onConflict: "name" })
+          .select("id,name,active,parent_id,zone_level,accepting_orders,service_paused").single();
         if (error) fail(error);
         data = result;
         break;
@@ -281,6 +464,97 @@ Deno.serve(async req => {
           .update({ active: body.active === true }).eq("id", body.id).select("id,active").single();
         if (error) fail(error);
         data = result;
+        break;
+      }
+      case "admin.set_business_operations": {
+        requireRole("admin", "employee");
+        if (!body.business_id) throw new Error("معرّف المنشأة مطلوب");
+        const record: Record<string,unknown> = { updated_at:new Date().toISOString() };
+        if (typeof body.accepting_orders === "boolean") record.accepting_orders = body.accepting_orders;
+        if (typeof body.service_paused === "boolean") record.service_paused = body.service_paused;
+        if (body.pause_reason !== undefined) record.pause_reason = String(body.pause_reason || "").trim().slice(0,240) || null;
+        const { data: result, error } = await admin.from("business_profiles").update(record)
+          .eq("user_id",body.business_id)
+          .select("user_id,business_name,accepting_orders,service_paused,pause_reason").single();
+        if (error) fail(error);
+        await admin.from("audit_logs").insert({user_id:user.id,action:"admin.business_operations_updated",details:{...result,changes:record}});
+        data = result;
+        break;
+      }
+      case "admin.set_zone_operations": {
+        requireRole("admin", "employee");
+        if (!body.id) throw new Error("معرّف المنطقة مطلوب");
+        const record: Record<string, unknown> = { updated_at: new Date().toISOString() };
+        if (typeof body.active === "boolean") record.active = body.active;
+        if (typeof body.accepting_orders === "boolean") record.accepting_orders = body.accepting_orders;
+        if (typeof body.service_paused === "boolean") record.service_paused = body.service_paused;
+        if (body.pause_reason !== undefined) record.pause_reason = String(body.pause_reason || "").trim().slice(0,240) || null;
+        const { data: result, error } = await admin.from("delivery_zones")
+          .update(record).eq("id", body.id)
+          .select("id,name,active,parent_id,zone_level,accepting_orders,service_paused,pause_reason").single();
+        if (error) fail(error);
+        await admin.from("audit_logs").insert({ user_id: user.id, action: "admin.zone_operations_updated", details: { zone_id: result.id, changes: record } });
+        data = result;
+        break;
+      }
+      case "admin.update_operational_settings": {
+        requireRole("admin");
+        const allowed: Record<string,{label:string;type:"boolean"|"number"|"mode"}> = {
+          cash_on_delivery_enabled:{label:"السماح بالدفع النقدي",type:"boolean"},
+          wallet_payments_enabled:{label:"السماح بالدفع من المحفظة",type:"boolean"},
+          manual_topups_enabled:{label:"السماح بشحن المحافظ اليدوي",type:"boolean"},
+          online_payments_enabled:{label:"السماح بالدفع الإلكتروني",type:"boolean"},
+          platform_orders_enabled:{label:"استقبال الطلبات",type:"boolean"},
+          maintenance_mode:{label:"وضع الصيانة",type:"boolean"},
+          external_transfers_enabled:{label:"التحويلات الخارجية",type:"boolean"},
+          merchant_markup_enabled:{label:"رسوم مِرسال على منتجات المتاجر",type:"boolean"},
+          merchant_markup_mode:{label:"طريقة رسوم المنتج",type:"mode"},
+          merchant_markup_value:{label:"قيمة رسوم المنتج",type:"number"},
+          company_commission_percent:{label:"نسبة عمولة الشركة",type:"number"},
+          captain_commission_percent:{label:"نسبة مستحق الكابتن",type:"number"}
+        };
+        const changes = body.settings;
+        if (!changes || typeof changes !== "object" || Array.isArray(changes)) throw new Error("إعدادات غير صالحة");
+        const entries = Object.entries(changes);
+        if (!entries.length || entries.length > 12) throw new Error("لا توجد إعدادات قابلة للتحديث");
+        for (const [key,value] of entries) {
+          const rule = allowed[key];
+          if (!rule) throw new Error("إعداد غير مسموح: " + key);
+          if (rule.type === "boolean" && typeof value !== "boolean") throw new Error("قيمة غير صالحة: " + key);
+          if (rule.type === "mode" && !["fixed","percent"].includes(String(value))) throw new Error("طريقة احتساب غير صالحة");
+          if (rule.type === "number") {
+            const n = Number(value);
+            if (!Number.isFinite(n) || n < 0 || ((key.endsWith("_percent") || (key === "merchant_markup_value" && changes.merchant_markup_mode === "percent")) && n > 100)) {
+              throw new Error("قيمة النسبة أو العمولة خارج النطاق المسموح: " + key);
+            }
+          }
+          if (key === "merchant_markup_enabled" && value === true) {
+            const { data: readiness, error: readinessError } = await admin.from("platform_settings")
+              .select("setting_value").eq("setting_key","merchant_markup_checkout_ready").maybeSingle();
+            if (readinessError) fail(readinessError);
+            if (readiness?.setting_value !== true) {
+              throw new Error("لا يمكن تحصيل رسوم المنتجات قبل اكتمال واختبار الطلبات والتسوية المالية. يمكنك إعداد النسبة الآن، وسيبقى التحصيل مغلقًا حتى اعتماد دورة الطلب.");
+            }
+          }
+          if (key === "online_payments_enabled" && value === true) {
+            const { data: providers, error } = await admin.from("payment_provider_configs")
+              .select("provider_code,enabled,adapter_status,encrypted_secret,endpoint_url,merchant_id")
+              .eq("enabled",true);
+            if (error) fail(error);
+            if (!(providers || []).some((p:any)=>p.adapter_status === "ready" && p.encrypted_secret && p.endpoint_url && p.merchant_id)) {
+              throw new Error("لا يمكن تفعيل الدفع الإلكتروني قبل اعتماد موائم مزود حقيقي واكتمال إعداداته.");
+            }
+          }
+          const { error } = await admin.from("platform_settings").upsert({
+            setting_key:key, setting_value:value, description:allowed[key].label,
+            updated_by:user.id, updated_at:new Date().toISOString()
+          },{onConflict:"setting_key"});
+          if (error) fail(error);
+        }
+        await admin.from("audit_logs").insert({user_id:user.id,action:"admin.operational_settings_updated",details:{changes}});
+        const { data: rows, error } = await admin.from("platform_settings").select("setting_key,setting_value,updated_at").order("setting_key");
+        if (error) fail(error);
+        data = Object.fromEntries((rows||[]).map((x:any)=>[x.setting_key,x.setting_value]));
         break;
       }
       case "admin.upsert_delivery_price": {
@@ -348,6 +622,26 @@ Deno.serve(async req => {
           .single();
         if (error) fail(error);
         data = { ...saved, secret_configured: !!(encrypted_secret || current.data?.encrypted_secret) };
+        break;
+      }
+      case "admin.set_payment_provider_status": {
+        requireRole("admin");
+        const code = String(body.provider_code || "");
+        const enabled = body.enabled === true;
+        const { data: current, error: currentError } = await admin.from("payment_provider_configs")
+          .select("provider_code,adapter_status,encrypted_secret,endpoint_url,merchant_id")
+          .eq("provider_code",code).maybeSingle();
+        if (currentError) fail(currentError);
+        if (!current) throw new Error("مزود الدفع غير موجود");
+        if (enabled && (current.adapter_status !== "ready" || !current.encrypted_secret || !current.endpoint_url || !current.merchant_id)) {
+          throw new Error("لا يمكن تشغيل مزود غير معتمد أو غير مكتمل الإعداد.");
+        }
+        const { data: result, error } = await admin.from("payment_provider_configs")
+          .update({enabled,updated_at:new Date().toISOString()}).eq("provider_code",code)
+          .select("provider_code,enabled,adapter_status").single();
+        if (error) fail(error);
+        await admin.from("audit_logs").insert({user_id:user.id,action:"admin.payment_provider_status",details:result});
+        data = result;
         break;
       }
       case "admin.preflight_payment_provider": {
@@ -418,6 +712,8 @@ Deno.serve(async req => {
           p_provider_reference: body.provider_reference || null, p_reason: body.reason || null
         });
         if (error) fail(error);
+        const {data:withdrawal}=await admin.from("withdrawal_requests").select("user_id").eq("id",body.request_id).maybeSingle();
+        if(withdrawal?.user_id)await sendUserPush(withdrawal.user_id,"تحديث طلب السحب",body.paid===true?"تم اعتماد صرف طلب السحب.":"تم تحديث طلب السحب الخاص بك.","/portal/wallet");
         data = result;
         break;
       }
