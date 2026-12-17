@@ -707,7 +707,11 @@ Deno.serve(async req => {
       }
       case "business.set_variant_status": {
         requireRole("business");
-        const {data:result,error}=await admin.from("product_variants").update({active:body.active===true}).eq("id",body.id).in("product_id",admin.from("business_products").select("id").eq("business_id",user.id)).select("id,active").single();
+        const {data:owned,error:ownedError}=await admin.from("business_products").select("id").eq("business_id",user.id);
+        if(ownedError)fail(ownedError);
+        const ownedIds=(owned||[]).map((x:any)=>x.id);
+        if(!ownedIds.length)throw new Error("لا توجد منتجات في المنشأة.");
+        const {data:result,error}=await admin.from("product_variants").update({active:body.active===true}).eq("id",body.id).in("product_id",ownedIds).select("id,active").single();
         if(error)fail(error);data=result;break;
       }
       case "business.set_product_status": {
