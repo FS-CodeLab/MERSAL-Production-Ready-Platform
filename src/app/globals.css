@@ -97,3 +97,8 @@
 .device-permission-card .eyebrow{color:#d8bd83}
 .device-permission-card small{display:block;color:#e8d9b6;margin-top:7px}
 .permission-actions{display:flex;gap:8px;flex-wrap:wrap}
+
+.transfer-recipient-confirm{display:grid;gap:5px;padding:14px;border:1px solid #c6a96f;border-radius:12px;background:#fffaf0;color:#1b2b43}
+.transfer-recipient-confirm span{font-size:11px;color:#806535}
+.transfer-recipient-confirm strong{font-size:19px;color:#152844}
+.transfer-recipient-confirm small{font-size:11px;color:#6c7480}
