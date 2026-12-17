@@ -255,6 +255,38 @@ Deno.serve(async req => {
         data = result;
         break;
       }
+      case "wallet.statement": {
+        const isAdministrator = roleNames.includes("admin") || roleNames.includes("employee");
+        const targetUserId = isAdministrator && body.user_id ? String(body.user_id) : user.id;
+        if (!isAdministrator && targetUserId !== user.id) throw new Error("لا يمكنك عرض كشف حساب مستخدم آخر");
+        let walletQuery = admin.from("wallets").select("id,owner_id,wallet_type,balance,currency");
+        if (body.wallet_id) walletQuery = walletQuery.eq("id",String(body.wallet_id)).eq("owner_id",targetUserId);
+        else {
+          const requestedType = String(body.wallet_type || "citizen");
+          if (!isAdministrator && !roleNames.includes(requestedType)) throw new Error("نوع المحفظة غير متاح لهذا الحساب");
+          walletQuery = walletQuery.eq("owner_id",targetUserId).eq("wallet_type",requestedType);
+        }
+        const { data: statementWallet, error: statementWalletError } = await walletQuery.maybeSingle();
+        if (statementWalletError) fail(statementWalletError);
+        if (!statementWallet) throw new Error("المحفظة المطلوبة غير موجودة");
+        const { data: statementProfile, error: statementProfileError } = await admin.from("profiles")
+          .select("id,full_name,phone,email").eq("id",targetUserId).single();
+        if (statementProfileError) fail(statementProfileError);
+        const { data: statementRows, error: statementRowsError, count: statementCount } = await admin.from("wallet_transactions")
+          .select("id,amount,direction,kind,reference_id,description,created_at",{count:"exact"})
+          .eq("wallet_id",statementWallet.id).order("created_at",{ascending:true}).limit(5000);
+        if (statementRowsError) fail(statementRowsError);
+        data = {
+          profile: statementProfile,
+          wallet: statementWallet,
+          transactions: statementRows || [],
+          total_transactions: statementCount || 0,
+          truncated: (statementCount || 0) > 5000,
+          generated_at: new Date().toISOString(),
+          brand: { name:"مِرسال للنقليات والخدمات اللوجستية", slogan:"مِرسال… طريقك الأسرع للوصول" }
+        };
+        break;
+      }
       case "wallet.transfer": {
         requireRole("citizen", "captain", "business");
         const { data: result, error } = await userDb.rpc("transfer_wallet_by_phone", {
