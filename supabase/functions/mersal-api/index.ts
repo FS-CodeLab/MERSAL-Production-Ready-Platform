@@ -458,6 +458,14 @@ Deno.serve(async req => {
               throw new Error("قيمة النسبة أو العمولة خارج النطاق المسموح: " + key);
             }
           }
+          if (key === "merchant_markup_enabled" && value === true) {
+            const { data: readiness, error: readinessError } = await admin.from("platform_settings")
+              .select("setting_value").eq("setting_key","merchant_markup_checkout_ready").maybeSingle();
+            if (readinessError) fail(readinessError);
+            if (readiness?.setting_value !== true) {
+              throw new Error("لا يمكن تحصيل رسوم المنتجات قبل اكتمال واختبار الطلبات والتسوية المالية. يمكنك إعداد النسبة الآن، وسيبقى التحصيل مغلقًا حتى اعتماد دورة الطلب.");
+            }
+          }
           if (key === "online_payments_enabled" && value === true) {
             const { data: providers, error } = await admin.from("payment_provider_configs")
               .select("provider_code,enabled,adapter_status,encrypted_secret,endpoint_url,merchant_id")
