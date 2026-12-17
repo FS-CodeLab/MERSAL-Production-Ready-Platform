@@ -15,6 +15,7 @@ type ManagedUser = {
   account_status_reason: string | null;
   account_status_until: string | null;
   wallet: { id: string; balance: number; currency: string } | null;
+  wallets?: Array<{id:string;balance:number;currency:string;wallet_type:string}>;
 };
 
 async function invoke(payload: Record<string, unknown>) {
@@ -91,6 +92,7 @@ export function AdminAccountControls({ users }: { users: ManagedUser[] }) {
               <span className={user.account_status==="active"?"ops-state on":user.account_status==="warned"?"ops-state warn":"ops-state off"}>{statusLabel[user.account_status] || "نشط"}</span>
             </div>
             {user.wallet && <small>محفظة المواطن: {new Intl.NumberFormat("ar-PS",{style:"currency",currency:user.wallet.currency || "ILS"}).format(user.wallet.balance)}</small>}
+            {!!user.wallets?.length&&<div className="account-statement-links">{user.wallets.map(wallet=><WalletStatementButton key={wallet.id} walletId={wallet.id} userId={user.id} label={wallet.wallet_type==="citizen"?"كشف محفظة المواطن":wallet.wallet_type==="captain"?"كشف محفظة الكابتن":"كشف محفظة المتجر"}/>)}</div>}
           </div>
           <div className="account-controls">
             <select value={value.status} onChange={e=>setDrafts(old=>({...old,[user.id]:{...value,status:e.target.value}}))}>
