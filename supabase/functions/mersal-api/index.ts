@@ -475,6 +475,98 @@ Deno.serve(async req => {
         data = result;
         break;
       }
+      case "business.get_operations": {
+        requireRole("business");
+        const [hoursResult,staffResult,ordersResult,conversationsResult]=await Promise.all([
+          admin.from("business_hours").select("day_of_week,opens_at,closes_at,is_closed,delivery_enabled,pickup_enabled").eq("business_id",user.id).order("day_of_week"),
+          admin.from("business_staff").select("id,full_name,phone,staff_role,shift_start,shift_end,work_days,active,created_at").eq("business_id",user.id).order("created_at",{ascending:false}),
+          admin.from("orders").select("id,order_number,status,total,merchant_due,items_total,created_at,delivery_address,notes").eq("business_id",user.id).gte("created_at",new Date(Date.now()-30*86400000).toISOString()).order("created_at",{ascending:false}).limit(500),
+          admin.from("business_conversations").select("id,customer_id,order_id,subject,status,last_message_at").eq("business_id",user.id).order("last_message_at",{ascending:false}).limit(50)
+        ]);
+        if(hoursResult.error)fail(hoursResult.error); if(staffResult.error)fail(staffResult.error);
+        if(ordersResult.error)fail(ordersResult.error); if(conversationsResult.error)fail(conversationsResult.error);
+        const orders=ordersResult.data||[];
+        const now=new Date();
+        const parts=new Intl.DateTimeFormat("en-US",{timeZone:"Asia/Gaza",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"}).formatToParts(now);
+        const part=(type:string)=>parts.find(x=>x.type===type)?.value||"00";
+        const localDate=part("year")+"-"+part("month")+"-"+part("day");
+        const localAsUtc=Date.UTC(Number(part("year")),Number(part("month"))-1,Number(part("day")),Number(part("hour")),Number(part("minute")),Number(part("second")));
+        const offset=localAsUtc-Math.floor(now.getTime()/1000)*1000;
+        const todayStart=new Date(Date.parse(localDate+"T00:00:00Z")-offset);
+        const completed=orders.filter((o:any)=>!["rejected","cancelled"].includes(o.status));
+        const today=completed.filter((o:any)=>new Date(o.created_at)>=todayStart);
+        const revenue=today.reduce((sum:number,o:any)=>sum+Number(o.merchant_due??o.items_total??0),0);
+        const conversations=conversationsResult.data||[];
+        const customerIds=[...new Set(conversations.map((x:any)=>x.customer_id))];
+        let customers:Record<string,string>={};
+        if(customerIds.length){
+          const {data:profiles,error}=await admin.from("profiles").select("id,full_name").in("id",customerIds);
+          if(error)fail(error);
+          customers=Object.fromEntries((profiles||[]).map((x:any)=>[x.id,x.full_name||"عميل"]));
+        }
+        data={
+          hours:hoursResult.data||[],staff:staffResult.data||[],
+          analytics:{today_orders:today.length,today_revenue:Number(revenue.toFixed(2)),average_order:today.length?Number((revenue/today.length).toFixed(2)):0,orders_30_days:completed.length},
+          conversations:conversations.map((x:any)=>({...x,customer_name:customers[x.customer_id]||"عميل"}))
+        };
+        break;
+      }
+      case "business.save_hours": {
+        requireRole("business");
+        const rows=Array.isArray(body.hours)?body.hours:[];
+        if(rows.length!==7)throw new Error("يجب تحديد ساعات العمل للأيام السبعة");
+        const normalized=rows.map((x:any)=>{
+          const day=Number(x.day_of_week);
+          const closed=x.is_closed===true;
+          const opens=String(x.opens_at||"");
+          const closes=String(x.closes_at||"");
+          if(!Number.isInteger(day)||day<0||day>6)throw new Error("يوم عمل غير صالح");
+          if(!closed&&(!/^([01]\d|2[0-3]):[0-5]\d$/.test(opens)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(closes)||opens>=closes))throw new Error("راجع وقت الفتح والإغلاق");
+          return {business_id:user.id,day_of_week:day,opens_at:closed?null:opens,closes_at:closed?null:closes,is_closed:closed,delivery_enabled:x.delivery_enabled!==false,pickup_enabled:x.pickup_enabled===true,updated_at:new Date().toISOString()};
+        });
+        const {data:result,error}=await admin.from("business_hours").upsert(normalized,{onConflict:"business_id,day_of_week"}).select("day_of_week,opens_at,closes_at,is_closed,delivery_enabled,pickup_enabled");
+        if(error)fail(error); data=result||[]; break;
+      }
+      case "business.save_staff": {
+        requireRole("business");
+        const fullName=String(body.full_name||"").trim().slice(0,120);
+        const phone=String(body.phone||"").trim().slice(0,30);
+        const role=String(body.staff_role||"operator");
+        const allowed=["manager","operator","cashier","kitchen","viewer"];
+        if(fullName.length<2||phone.length<6||!allowed.includes(role))throw new Error("أدخل اسم الموظف ورقم هاتف ودوراً صالحاً");
+        const days=Array.isArray(body.work_days)?body.work_days.map(Number).filter((x:number)=>Number.isInteger(x)&&x>=0&&x<=6):[0,1,2,3,4,5,6];
+        const record={business_id:user.id,full_name:fullName,phone,staff_role:role,shift_start:body.shift_start||null,shift_end:body.shift_end||null,work_days:days,active:body.active!==false,updated_at:new Date().toISOString()};
+        if(record.shift_start&&record.shift_end&&String(record.shift_start)>=String(record.shift_end))throw new Error("وقت نهاية الوردية يجب أن يكون بعد بدايتها");
+        const query=body.id?admin.from("business_staff").update(record).eq("id",String(body.id)).eq("business_id",user.id):admin.from("business_staff").insert(record);
+        const {data:result,error}=await query.select("id,full_name,phone,staff_role,shift_start,shift_end,work_days,active").single();
+        if(error)fail(error); data=result; break;
+      }
+      case "business.set_staff_status": {
+        requireRole("business");
+        const {data:result,error}=await admin.from("business_staff").update({active:body.active===true,updated_at:new Date().toISOString()}).eq("id",String(body.id||"")).eq("business_id",user.id).select("id,active").single();
+        if(error)fail(error); data=result; break;
+      }
+      case "business.list_messages": {
+        requireRole("business");
+        const {data:conversations,error}=await admin.from("business_conversations").select("id,customer_id,order_id,subject,status,last_message_at").eq("business_id",user.id).order("last_message_at",{ascending:false}).limit(50);
+        if(error)fail(error);
+        const ids=(conversations||[]).map((x:any)=>x.id);
+        const {data:messages,error:messageError}=ids.length?await admin.from("business_messages").select("id,conversation_id,sender_id,sender_role,message,created_at,read_at").in("conversation_id",ids).order("created_at",{ascending:false}).limit(300):{data:[],error:null};
+        if(messageError)fail(messageError);
+        data={conversations:conversations||[],messages:messages||[]}; break;
+      }
+      case "business.send_message": {
+        requireRole("business");
+        const message=String(body.message||"").trim().slice(0,4000);
+        if(!message)throw new Error("اكتب الرسالة أولاً");
+        const {data:conversation,error:conversationError}=await admin.from("business_conversations").select("id,customer_id").eq("id",String(body.conversation_id||"")).eq("business_id",user.id).single();
+        if(conversationError)fail(conversationError);
+        const {data:result,error}=await admin.from("business_messages").insert({conversation_id:conversation.id,sender_id:user.id,sender_role:"business",message}).select("id,conversation_id,sender_id,sender_role,message,created_at").single();
+        if(error)fail(error);
+        await admin.from("business_conversations").update({last_message_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq("id",conversation.id);
+        await sendUserPush(conversation.customer_id,"رسالة جديدة من المنشأة",message.slice(0,140),"/customer/orders");
+        data=result; break;
+      }
       case "business.save_product": {
         requireRole("business");
         const record = {
