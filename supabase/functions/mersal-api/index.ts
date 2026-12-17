@@ -49,7 +49,7 @@ Deno.serve(async req => {
       .select("account_status,account_status_reason,account_status_until").eq("id", user.id).single();
     if (actorProfileError) fail(actorProfileError);
     if (actorProfile?.account_status === "suspended" && !roleNames.includes("admin")
-        && !["me","dashboard"].includes(String(body.action))) {
+        && !["me","dashboard","wallet.statement"].includes(String(body.action))) {
       throw new Error("حسابك موقوف مؤقتًا من إدارة مِرسال. راجع سبب الإيقاف أو تواصل مع الدعم.");
     }
     const requireRole = (...allowed: string[]) => {
