@@ -109,7 +109,7 @@ begin
 end;
 $$;
 revoke all on function public.mersal_assert_account_active(uuid) from public;
-grant execute on function public.mersal_assert_account_active(uuid) to authenticated, service_role;
+-- Internal helper: callable by the SECURITY DEFINER routines and triggers only.
 
 create or replace function public.admin_set_account_status(
   p_user_id uuid,
@@ -326,7 +326,7 @@ begin
 end;
 $;
 revoke all on function public.mersal_guard_suspended_actor() from public;
-grant execute on function public.mersal_guard_suspended_actor() to authenticated, service_role;
+-- Trigger helper: direct invocation is not exposed to application roles.
 
 drop trigger if exists mersal_guard_wallet_transactions on public.wallet_transactions;
 create trigger mersal_guard_wallet_transactions
