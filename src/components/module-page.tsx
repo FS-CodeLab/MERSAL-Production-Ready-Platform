@@ -29,7 +29,7 @@ export async function ModulePage({module}:{module:string}){
  catch(e){return <div className="notice notice-error"><CircleAlert/><div><b>تعذر تحميل بيانات الخدمة</b><p>{e instanceof Error?e.message:"حدث خطأ."}</p></div></div>}
  const listKey=module==="orders"?"orders":module==="products"||module==="discover"?"products":module==="wallet"?"transactions":module==="businesses"?"applications":"";
  const rows=listKey?(data[listKey]||[]):[];
- return <div className="dashboard-stack"><div className="page-intro"><span className="eyebrow">خدمات مِرسال</span><h2>{c.title}</h2><p>{c.description}</p></div>
+ return <div className="dashboard-stack">{data.profile?.account_status==="warned"&&<div className="account-notice account-notice-warning"><b>تنبيه من إدارة مِرسال</b><span>{data.profile.account_status_reason||"يرجى مراجعة الدعم."}</span></div>}{data.profile?.account_status==="suspended"&&<div className="account-notice account-notice-danger"><b>حسابك موقوف مؤقتًا</b><span>{data.profile.account_status_reason||"تم تعليق العمليات على حسابك."}</span></div>}<div className="page-intro"><span className="eyebrow">خدمات مِرسال</span><h2>{c.title}</h2><p>{c.description}</p></div>
  {module==="settings"&&data.roles?.includes("admin")&&<><OperationalSettingsPanel settings={data.operational_settings||{}} zones={data.zones||[]}/><MerchantOperationsPanel businesses={data.businesses||[]}/></>}
  {module==="users"&&data.roles?.includes("admin")&&<AdminAccountControls users={data.users||[]}/>}
  {module==="accounting"&&data.roles?.includes("admin")&&<AdminWalletReversalPanel users={data.users||[]}/>}
