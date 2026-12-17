@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
 import "./globals.css";
-export const metadata: Metadata = {title:"مِرسال | للنقليات والخدمات اللوجستية",description:"مِرسال… طريقك الأسرع للوصول",applicationName:"مِرسال"};
-export default function RootLayout({children}:{children:React.ReactNode}){return <html lang="ar" dir="rtl"><body>{children}</body></html>}
+import { PwaRegister } from "@/components/pwa-register";
+export const metadata: Metadata = {title:"مِرسال | للنقليات والخدمات اللوجستية",description:"مِرسال… طريقك الأسرع للوصول",applicationName:"مِرسال",manifest:"/manifest.webmanifest",appleWebApp:{capable:true,title:"مِرسال",statusBarStyle:"black-translucent"},themeColor:"#101d32"};
+export default function RootLayout({children}:{children:React.ReactNode}){return <html lang="ar" dir="rtl"><body><PwaRegister/>{children}</body></html>}
