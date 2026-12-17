@@ -26,6 +26,11 @@ async function encryptProviderSecret(secret: string): Promise<string> {
 
 const fail = (e: any): never => { throw new Error(e?.message || "تعذر تنفيذ العملية"); };
 
+async function createUserNotification(userId:string,title:string,message:string,type:string,urlPath="/") {
+  const {error}=await admin.from("user_notifications").insert({user_id:userId,title,body:message,notification_type:type,action_url:urlPath});
+  if(error)console.error("Mersal notification insert failed",error.message);
+}
+
 async function sendUserPush(userId:string,title:string,message:string,urlPath="/") {
   const appUrl=Deno.env.get("MERSAL_APP_URL");
   const secret=Deno.env.get("MERSAL_PUSH_INTERNAL_SECRET");
@@ -307,6 +312,10 @@ Deno.serve(async req => {
         });
         if (error) fail(error);
         data = result;
+        const {data:adminRows,error:adminRowsError}=await admin.from("user_roles").select("user_id").in("role",["admin","employee"]);
+        if(adminRowsError)fail(adminRowsError);
+        const recipients=[...new Set((adminRows||[]).map((x:any)=>x.user_id))];
+        await Promise.all(recipients.map((id:string)=>createUserNotification(id,"طلب شحن محفظة جديد","وصل طلب شحن جديد بقيمة "+Number(body.amount).toFixed(2)+" شيكل. افتح مركز المدفوعات لمراجعة الإيصال.","wallet_topup","/admin/payments")));
         break;
       }
       case "job.submit_application": {
@@ -536,7 +545,11 @@ Deno.serve(async req => {
         const { data: result, error } = await userDb.rpc(rpc, args);
         if (error) fail(error);
         const {data:topup}=await admin.from("topup_requests").select("user_id").eq("id",body.request_id).maybeSingle();
-        if(topup?.user_id)await sendUserPush(topup.user_id,"تحديث طلب شحن المحفظة",approved?"تم اعتماد طلب شحن محفظتك.":"تم رفض طلب شحن المحفظة. راجع التفاصيل من حسابك.","/customer/wallet");
+        if(topup?.user_id){
+          const message=approved?"تم اعتماد طلب شحن محفظتك وإضافة الرصيد.":"تم رفض طلب شحن المحفظة. السبب: "+String(body.reason||"يرجى مراجعة الإدارة.");
+          await createUserNotification(topup.user_id,"تحديث طلب شحن المحفظة",message,"wallet_topup_review","/customer/wallet");
+          await sendUserPush(topup.user_id,"تحديث طلب شحن المحفظة",message,"/customer/wallet");
+        }
         data = result;
         break;
       }
