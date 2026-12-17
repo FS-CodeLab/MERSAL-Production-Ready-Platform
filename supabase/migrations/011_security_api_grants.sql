@@ -32,3 +32,30 @@ grant select on public.business_products to anon;
 drop policy if exists business_products_public_active_read on public.business_products;
 create policy business_products_public_active_read on public.business_products
  for select to anon using(active=true);
+
+
+-- The order-assignment actor must be the authenticated caller, never a caller-supplied identity.
+create or replace function public.assign_order_secure(
+ p_order_id uuid,p_captain_id uuid,p_actor_id uuid
+) returns void language plpgsql security definer set search_path=public as $$
+begin
+ if auth.uid() is null or p_actor_id is distinct from auth.uid()
+    or not exists(select 1 from public.user_roles where user_id=auth.uid() and role in ('admin','employee')) then
+   raise exception 'forbidden';
+ end if;
+ if not exists(select 1 from public.user_roles ur join public.profiles p on p.id=ur.user_id
+   where ur.user_id=p_captain_id and ur.role='captain' and coalesce(p.account_status,'active')='active') then
+   raise exception 'captain unavailable';
+ end if;
+ update public.orders set captain_id=p_captain_id,status='assigned'
+ where id=p_order_id and status in ('pending','accepted','ready');
+ if not found then raise exception 'order unavailable'; end if;
+ insert into public.order_status_history(order_id,new_status,changed_by) values(p_order_id,'assigned',auth.uid());
+end;
+$$;
+revoke all on function public.assign_order_secure(uuid,uuid,uuid) from public,anon;
+grant execute on function public.assign_order_secure(uuid,uuid,uuid) to authenticated,service_role;
+
+-- External payouts stay disabled until a provider adapter is officially approved and tested.
+update public.platform_settings set setting_value='false'::jsonb,updated_at=now()
+where setting_key='external_transfers_enabled';
