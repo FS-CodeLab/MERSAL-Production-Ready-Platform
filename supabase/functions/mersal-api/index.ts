@@ -663,13 +663,24 @@ Deno.serve(async req => {
       }
       case "business.save_product": {
         requireRole("business");
+        const trackInventory = body.track_inventory === true;
+        const stockQuantity = body.stock_quantity === null || body.stock_quantity === undefined || body.stock_quantity === "" ? null : Number(body.stock_quantity);
+        const lowStockThreshold = Number(body.low_stock_threshold ?? 5);
+        const productOptions = Array.isArray(body.product_options) ? body.product_options.slice(0,30) : [];
+        if (trackInventory && (!Number.isInteger(stockQuantity) || Number(stockQuantity)<0)) throw new Error("أدخل كمية مخزون صحيحة.");
+        if (!Number.isInteger(lowStockThreshold) || lowStockThreshold<0) throw new Error("حد التنبيه للمخزون غير صحيح.");
         const record = {
           business_id: user.id,
           name: String(body.name || "").trim(),
           description: String(body.description || "").trim(),
           category: String(body.category || "").trim(),
           price: Number(body.price),
-          active: body.active !== false
+          active: body.active !== false,
+          track_inventory: trackInventory,
+          stock_quantity: trackInventory ? stockQuantity : null,
+          low_stock_threshold: lowStockThreshold,
+          unit_label: String(body.unit_label || "").trim() || null,
+          product_options: productOptions
         };
         if (!record.name || !Number.isFinite(record.price) || record.price <= 0) throw new Error("اسم المنتج وسعر صحيح مطلوبان");
         const query = body.id
@@ -679,6 +690,25 @@ Deno.serve(async req => {
         if (error) fail(error);
         data = result;
         break;
+      }
+      case "business.save_product_variant": {
+        requireRole("business");
+        const productId=String(body.product_id||"");
+        const {data:product,error:productError}=await admin.from("business_products").select("id").eq("id",productId).eq("business_id",user.id).maybeSingle();
+        if(productError)fail(productError);
+        if(!product)throw new Error("المنتج غير موجود في منشأتك.");
+        const variantName=String(body.variant_name||"").trim();
+        const priceDelta=Number(body.price_delta||0);
+        const stock=body.stock_quantity===""||body.stock_quantity===null||body.stock_quantity===undefined?null:Number(body.stock_quantity);
+        if(!variantName||!Number.isFinite(priceDelta)||!Number.isInteger(stock===null?0:stock)||(stock!==null&&stock<0))throw new Error("تحقق من اسم الخيار والسعر والمخزون.");
+        const record={product_id:productId,variant_name:variantName,option_group:String(body.option_group||"الخيار").trim(),sku:String(body.sku||"").trim()||null,price_delta:priceDelta,stock_quantity:stock,attributes:body.attributes&&typeof body.attributes==="object"?body.attributes:{}};
+        const query=body.id?admin.from("product_variants").update(record).eq("id",body.id).select("id").single():admin.from("product_variants").insert(record).select("id").single();
+        const {data:result,error}=await query;if(error)fail(error);data=result;break;
+      }
+      case "business.set_variant_status": {
+        requireRole("business");
+        const {data:result,error}=await admin.from("product_variants").update({active:body.active===true}).eq("id",body.id).in("product_id",admin.from("business_products").select("id").eq("business_id",user.id)).select("id,active").single();
+        if(error)fail(error);data=result;break;
       }
       case "business.set_product_status": {
         requireRole("business");
