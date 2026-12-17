@@ -30,7 +30,8 @@ export function OperationalSettingsPanel({settings,zones}:{settings:Settings;zon
  async function updateZone(zone:Zone,patch:Record<string,unknown>){setBusy(zone.id);setError("");setNotice("");try{await action({action:"admin.set_zone_operations",id:zone.id,...patch});setNotice("تم تحديث إعداد المنطقة.");router.refresh();}catch(e){setError(e instanceof Error?e.message:"تعذر تحديث المنطقة.");}finally{setBusy("");}}
  async function saveFinanceSettings(){setBusy("finance");setError("");setNotice("");try{
    const markup=Number(markupValue),company=Number(companyCommission),captain=Number(captainCommission);
-   if(!Number.isFinite(markup)||markup<0||(markupMode==="percent"&&markup>100)||!Number.isFinite(company)||company<0||company>100||!Number.isFinite(captain)||captain<0||captain>100)throw new Error("تحقق من قيم الرسوم والعمولات؛ النسب يجب أن تكون بين 0 و100.");\n   if(Math.abs(company+captain-100)>0.01)throw new Error("لا يمكن اعتماد سياسة التوصيل قبل أن يساوي مجموع عمولة الشركة ومستحق الكابتن 100%.");
+   if(!Number.isFinite(markup)||markup<0||(markupMode==="percent"&&markup>100)||!Number.isFinite(company)||company<0||company>100||!Number.isFinite(captain)||captain<0||captain>100)throw new Error("تحقق من قيم الرسوم والعمولات؛ النسب يجب أن تكون بين 0 و100.");
+   if(Math.abs(company+captain-100)>0.01)throw new Error("لا يمكن اعتماد سياسة التوصيل قبل أن يساوي مجموع عمولة الشركة ومستحق الكابتن 100%.");
    await action({action:"admin.update_operational_settings",settings:{merchant_markup_mode:markupMode,merchant_markup_value:markup,company_commission_percent:company,captain_commission_percent:captain}});
    setNotice("تم حفظ سياسة الرسوم والعمولات.");router.refresh();
  }catch(e){setError(e instanceof Error?e.message:"تعذر حفظ سياسة الرسوم.");}finally{setBusy("");}}
