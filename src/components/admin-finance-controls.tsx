@@ -118,6 +118,8 @@ export function AdminWalletReversalPanel({ users }: { users: ManagedUser[] }) {
   const [busy,setBusy] = useState("");
   const [error,setError] = useState("");
   const [notice,setNotice] = useState("");
+  const [requestKeys,setRequestKeys] = useState<Record<string,string>>({});
+  const [confirmUser,setConfirmUser] = useState("");
   const citizens = users.filter(u => u.roles.includes("citizen") && u.wallet);
   async function reverse(user:ManagedUser) {
     const amount=Number(amounts[user.id]);
