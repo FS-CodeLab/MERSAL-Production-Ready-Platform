@@ -51,7 +51,9 @@ export function LocationShareControl(){
       const point={latitude:position.coords.latitude,longitude:position.coords.longitude,accuracy:position.coords.accuracy};
       const {createSupabaseBrowserClient}=await import("@/lib/supabase/browser");
       const supabase=createSupabaseBrowserClient();
-      const {error}=await supabase.from("user_location_shares").upsert({user_id:(await supabase.auth.getUser()).data.user?.id,latitude:point.latitude,longitude:point.longitude,accuracy_meters:point.accuracy,captured_at:new Date().toISOString(),expires_at:new Date(Date.now()+24*60*60*1000).toISOString()});
+      const {data:{user}}=await supabase.auth.getUser();
+      if(!user)throw new Error("انتهت الجلسة. سجّل الدخول مجددًا.");
+      const {error}=await supabase.from("user_location_shares").upsert({user_id:user.id,latitude:point.latitude,longitude:point.longitude,accuracy_meters:point.accuracy,captured_at:new Date().toISOString(),expires_at:new Date(Date.now()+24*60*60*1000).toISOString()});
       if(error)throw new Error(error.message);
       setCoords(point);setMessage("تمت مشاركة موقعك الحالي لمدة 24 ساعة. يمكنك إلغاء المشاركة في أي وقت.");
     }catch(error){
