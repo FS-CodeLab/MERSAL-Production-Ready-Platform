@@ -130,6 +130,10 @@ begin
   if p_status not in ('active','warned','suspended') then raise exception 'حالة الحساب غير صالحة'; end if;
   if nullif(trim(p_reason),'') is null then raise exception 'سبب الإجراء مطلوب'; end if;
   if p_user_id = auth.uid() then raise exception 'لا يمكن تغيير حالة حساب المدير الحالي من هذه الشاشة'; end if;
+  if not exists(select 1 from public.user_roles where user_id=p_user_id and role in ('citizen','captain','business')) then
+    raise exception 'يمكن تطبيق هذا الإجراء على حسابات المواطنين والكباتن والمتاجر فقط';
+  end if;
+  if p_until is not null and p_until <= now() then raise exception 'تاريخ انتهاء الإيقاف يجب أن يكون في المستقبل'; end if;
   select account_status into v_old from public.profiles where id = p_user_id for update;
   if not found then raise exception 'الحساب غير موجود'; end if;
   update public.profiles set
