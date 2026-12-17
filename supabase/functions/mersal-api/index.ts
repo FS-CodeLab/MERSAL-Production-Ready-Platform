@@ -251,7 +251,7 @@ Deno.serve(async req => {
       case "citizen.create_multi_business_order": {
         requireRole("citizen");
         const orders=Array.isArray(body.orders)?body.orders:[];
-        const {data:result,error}=await userDb.rpc("create_citizen_multi_order_api",{p_orders:orders,p_idempotency_key:String(body.idempotency_key||"")});
+        const {data:result,error}=await userDb.rpc("create_citizen_multi_order_with_coupon",{p_orders:orders,p_idempotency_key:String(body.idempotency_key||""),p_coupon_code:String(body.coupon_code||"")});
         if(error)fail(error);
         const created=(result?.orders||[]) as Array<{order_number:string;total:number;replayed?:boolean}>;
         for(let index=0;index<created.length;index++){if(!created[index].replayed){const businessId=String(orders[index]?.business_id||"");await sendUserPush(businessId,"طلب جديد في مِرسال","وصل طلب جديد "+String(created[index].order_number||"")+" بقيمة "+String(created[index].total||0)+" شيكل.","/portal/business");}}
