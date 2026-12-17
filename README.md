@@ -43,3 +43,10 @@ The `Mersal build and ZIP` GitHub Actions workflow runs TypeScript validation, l
 
 ## Account statements
 Citizens, captains, merchants, and administrators can open branded Arabic wallet statements and print/save them as PDF. Administrators can request statements for each wallet type from the account controls.
+
+## PWA, push alerts, location and wallet transfers
+- Installable Mersal PWA with a browser install prompt and service-worker push/notification-click handling.
+- Per-device authenticated Web Push subscriptions. Push alerts are dispatched for order status changes, internal wallet transfers, top-up reviews, withdrawal reviews and account-status changes.
+- Explicit, revocable user location sharing from the address module; the latest location expires after 24 hours.
+- Internal wallet transfers require a recipient phone lookup and show the recipient's full registered name before the sender confirms. The database RPC rechecks the exact recipient ID under a row lock.
+- Apply additive migration 010 and configure VAPID, server-only Supabase service role, and internal Edge Function push secrets before enabling push in production.
