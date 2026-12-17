@@ -465,3 +465,30 @@ revoke insert,update,delete on public.orders,public.order_items,public.wallets,p
  public.subscription_payments,public.coupon_redemptions,public.inventory_movements,
  public.user_documents,public.document_review_events,public.notification_outbox,public.idempotency_records
 from anon,authenticated;
+
+
+-- Correct cart uniqueness: allow unlimited historical carts, one active cart per user/store.
+alter table public.cart_sessions drop constraint if exists cart_sessions_citizen_id_business_id_status_key;
+create unique index if not exists cart_sessions_one_active_per_store
+on public.cart_sessions(citizen_id,business_id) where status='active';
+create unique index if not exists cart_items_one_variant_or_base
+on public.cart_items(cart_id,product_id,variant_id) nulls not distinct;
+create unique index if not exists subscriptions_one_current_per_user
+on public.subscriptions(subscriber_user_id) where status in ('pending','trialing','active','past_due');
+
+alter table public.orders add constraint orders_payment_status_check
+check(payment_status in ('unpaid','pending','paid','failed','refunded','partially_refunded')) not valid;
+alter table public.orders validate constraint orders_payment_status_check;
+alter table public.orders add constraint orders_currency_check
+check(currency in ('ILS','USD','JOD')) not valid;
+alter table public.orders validate constraint orders_currency_check;
+alter table public.fee_rules add constraint fee_rules_percent_limit_check
+check(calculation<>'percent' or value<=100) not valid;
+alter table public.fee_rules validate constraint fee_rules_percent_limit_check;
+
+-- Provider credentials must never be exposed through the client Data API.
+create or replace view public.payment_provider_status with (security_invoker=false) as
+select id,provider_code,display_name,mode,enabled,adapter_status,last_test_at,last_test_status,updated_at
+from public.payment_provider_configs where public.is_admin();
+revoke all on public.payment_provider_configs from anon,authenticated;
+grant select on public.payment_provider_status to authenticated;
