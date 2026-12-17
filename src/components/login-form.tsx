@@ -2,7 +2,7 @@
 import { FormEvent,useState } from "react";
 import { useRouter } from "next/navigation";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
-import { portalForRoles,type AppRole } from "@/lib/auth";
+import { portalForRoles,type AppRole } from "@/lib/roles";
 export function LoginForm(){
  const router=useRouter();const [email,setEmail]=useState("");const [password,setPassword]=useState("");const [busy,setBusy]=useState(false);const [error,setError]=useState("");
  async function submit(event:FormEvent<HTMLFormElement>){event.preventDefault();setBusy(true);setError("");const supabase=createSupabaseBrowserClient();const {error:signInError}=await supabase.auth.signInWithPassword({email:email.trim(),password});if(signInError){setError(signInError.message);setBusy(false);return;}const {data,error:roleError}=await supabase.functions.invoke("mersal-api",{body:{action:"me"}});if(roleError||data?.error||!data?.data?.roles){setError(data?.error||roleError?.message||"تعذر تحميل صلاحيات الحساب.");setBusy(false);return;}router.replace(portalForRoles(data.data.roles as AppRole[]));router.refresh();}
