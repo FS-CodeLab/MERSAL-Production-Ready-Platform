@@ -3,7 +3,7 @@ import { FormEvent,useEffect,useMemo,useState } from "react";
 import { useRouter } from "next/navigation";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 import { ProductForm } from "@/components/portal-actions";
-type Order={id:string;order_number:string|null;status:string;total:number;merchant_due:number|null;items_total:number;created_at:string;delivery_address:string|null;notes:string|null};
+type Order={id:string;order_number:string|null;status:string;total:number;merchant_due:number|null;items_total:number;payment_status?:string|null;created_at:string;delivery_address:string|null;notes:string|null};
 type Hour={day_of_week:number;opens_at:string|null;closes_at:string|null;is_closed:boolean;delivery_enabled:boolean;pickup_enabled:boolean};
 type Staff={id:string;full_name:string;phone:string;staff_role:string;shift_start:string|null;shift_end:string|null;work_days:number[];active:boolean};
 type Conversation={id:string;customer_id:string;customer_name:string;order_id:string|null;subject:string|null;status:string;last_message_at:string};
