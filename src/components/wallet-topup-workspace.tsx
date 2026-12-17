@@ -18,7 +18,7 @@ export function CustomerWalletTopup({wallet,paymentMethods}:{wallet:{balance:num
    <h3>شحن محفظة مِرسال</h3><p className="muted">اختر وسيلة التحويل، حوّل المبلغ إلى الحساب الظاهر، ثم أرفق الإيصال لإرساله إلى الإدارة.</p>
    <label>حساب التحويل</label>
    {paymentMethods.length===0?<p className="notice notice-error">لا توجد حسابات تحويل مفعّلة حاليًا. يرجى مراجعة الإدارة.</p>:<div className="topup-method-grid">{paymentMethods.map(m=><button type="button" key={m.id} className={"topup-method-card "+(methodId===m.id?"selected":"")} onClick={()=>setMethodId(m.id)}>{m.logo_path&&<img src={logoUrl(m.logo_path)} alt={m.name}/>}<b>{m.name}</b><span>{m.account_name||"حساب التحويل"}</span><strong>{m.account_number||"—"}</strong>{m.instructions&&<small>{m.instructions}</small>}</button>)}</div>}
-   <label>المبلغ المراد شحنه (₪)<input type="number" min="1" max="10000" step="0.01" required value={amount} onChange={e=>setAmount(e.target.value)} placeholder="مثال: 100"/></label>
+   <label>المبلغ المراد شحنه (₪)<input type="number" min="1" step="0.01" required value={amount} onChange={e=>setAmount(e.target.value)} placeholder="مثال: 100"/></label>
    <label>رقم مرجع التحويل (اختياري)<input value={reference} onChange={e=>setReference(e.target.value)} maxLength={120} placeholder="رقم العملية من تطبيق الدفع"/></label>
    <label>إرفاق إيصال التحويل<input type="file" accept="image/png,image/jpeg,image/webp,application/pdf" required onChange={e=>setReceipt(e.target.files?.[0]||null)}/></label>
    {receipt&&<p className="muted">الملف المحدد: {receipt.name} • {(receipt.size/1024).toFixed(0)} KB</p>}
