@@ -178,18 +178,19 @@ Deno.serve(async req => {
           zones = allZonesResult.data || [];
           deliveryPrices = allPricesResult.data || [];
           businesses = businessesResult.data || [];
-          const [profilesResult, roleRowsResult, citizenWalletsResult] = await Promise.all([
+          const [profilesResult, roleRowsResult, allWalletsResult] = await Promise.all([
             admin.from("profiles").select("id,full_name,phone,email,created_at,account_status,account_status_reason,account_status_until").order("created_at",{ascending:false}).limit(250),
             admin.from("user_roles").select("user_id,role").limit(1000),
-            admin.from("wallets").select("owner_id,id,balance,currency,wallet_type").eq("wallet_type","citizen").limit(250)
+            admin.from("wallets").select("owner_id,id,balance,currency,wallet_type").limit(750)
           ]);
           if (profilesResult.error) fail(profilesResult.error);
           if (roleRowsResult.error) fail(roleRowsResult.error);
-          if (citizenWalletsResult.error) fail(citizenWalletsResult.error);
+          if (allWalletsResult.error) fail(allWalletsResult.error);
           users = (profilesResult.data || []).map((p:any) => ({
             ...p,
             roles: (roleRowsResult.data || []).filter((r:any)=>r.user_id===p.id).map((r:any)=>r.role),
-            wallet: (citizenWalletsResult.data || []).find((w:any)=>w.owner_id===p.id) || null
+            wallets: (allWalletsResult.data || []).filter((w:any)=>w.owner_id===p.id),
+            wallet: (allWalletsResult.data || []).find((w:any)=>w.owner_id===p.id && w.wallet_type==="citizen") || null
           }));
         }
 
