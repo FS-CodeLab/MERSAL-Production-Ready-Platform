@@ -14,7 +14,7 @@ Next.js 15 App Router, TypeScript, React 19, Supabase Auth/Postgres/Storage/Edge
 
 ## Critical database safety
 This rebuild intentionally does **not** reset, recreate, or drop the existing Supabase project. The historical SQL migrations in `supabase/migrations` are retained as reference only. **Do not run them again against an already provisioned database.**
-Before any schema change, run and review `supabase/audit/000_read_only_existing_database_audit.sql`. New migrations must be additive, reviewed against the live schema, and applied only after a backup. Migration `008_operational_controls.sql` adds cash/wallet/manual-top-up/online-payment/platform switches, hierarchical city/area/neighborhood/street availability, and merchant pause controls. Apply it only after the read-only audit, backup, and confirmation that migrations 001–007 (or their equivalent schema) are already present.
+Before any schema change, run and review `supabase/audit/000_read_only_existing_database_audit.sql`. New migrations must be additive, reviewed against the live schema, and applied only after a backup. Migration `008_operational_controls.sql` adds cash/wallet/manual-top-up/online-payment/platform switches, hierarchical city/area/neighborhood/street availability, and merchant pause controls. Migration `009_accounts_commissions_wallet_controls.sql` adds account warning/suspension controls, external payout switch, company treasury account, audited citizen-wallet reversals, merchant markup configuration, and order financial snapshots. Apply both only after the read-only audit, verified backup, and confirmation that the referenced base schema is present.
 
 ## Local setup
 1. Install Node.js 20.9+.
@@ -31,7 +31,7 @@ Before any schema change, run and review `supabase/audit/000_read_only_existing_
 - Do not treat a client redirect as proof of payment; verify signed provider webhooks and reconcile settlements.
 
 ## Current implementation boundary
-The new application shell, authentication, server-side role guards, shared navigation, portal dashboards, and Supabase Edge Function client are implemented here. Full production workflows for catalog, checkout, dispatch, accounting, provider settlement, subscriptions, coupons, support, and reports must be completed and verified against the live database audit before declaring the platform production-complete. No fake metrics or sample financial balances are displayed.
+The new application shell, authentication, server-side role guards, shared navigation, portal dashboards, and Supabase Edge Function client are implemented here. The current branch now includes admin account controls, external-transfer control, internal wallet reversal into the Mersal treasury ledger, configurable merchant markup, customer-facing catalog price calculation, and branded Arabic wallet statement export. The complete server-side checkout, dispatch, double-entry order settlement, provider adapters/webhooks, subscriptions, coupons, support, and full accounting reports must still be completed and verified against the live database audit before declaring the platform production-complete. No fake metrics or sample financial balances are displayed.
 
 ## Deployment
 Import the repository into Vercel, configure the two `NEXT_PUBLIC_SUPABASE_*` variables, and deploy a preview first. Configure any server-only secrets only when a reviewed server-side feature requires them.
