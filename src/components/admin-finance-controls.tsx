@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
+import { WalletStatementButton } from "@/components/wallet-statement";
 
 type ManagedUser = {
   id: string;
@@ -138,7 +139,7 @@ export function AdminWalletReversalPanel({ users }: { users: ManagedUser[] }) {
     {notice&&<p className="form-success" role="status">{notice}</p>}
     <div className="account-list">
       {citizens.map(user=><article className="account-row" key={user.id}>
-        <div className="account-summary"><b>{user.full_name || "مواطن"}</b><small>{user.phone || user.id}</small><strong>{new Intl.NumberFormat("ar-PS",{style:"currency",currency:user.wallet!.currency || "ILS"}).format(user.wallet!.balance)}</strong></div>
+        <div className="account-summary"><b>{user.full_name || "مواطن"}</b><small>{user.phone || user.id}</small><strong>{new Intl.NumberFormat("ar-PS",{style:"currency",currency:user.wallet!.currency || "ILS"}).format(user.wallet!.balance)}</strong><WalletStatementButton walletId={user.wallet!.id} label="كشف حساب"/></div>
         <div className="account-controls">
           <input type="number" min="0.01" step="0.01" max={user.wallet!.balance} value={amounts[user.id]||""} onChange={e=>setAmounts(old=>({...old,[user.id]:e.target.value}))} placeholder="المبلغ"/>
           <input value={reasons[user.id]||""} onChange={e=>setReasons(old=>({...old,[user.id]:e.target.value}))} placeholder="سبب العملية العكسية" maxLength={500}/>
