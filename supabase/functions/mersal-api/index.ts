@@ -2,7 +2,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, apikey, content-type",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS"
 };
 const out = (body: unknown, status = 200) => new Response(JSON.stringify(body), {
@@ -484,9 +484,14 @@ Deno.serve(async req => {
       }
       case "wallet.lookup_recipient": {
         requireRole("citizen", "captain", "business");
-        const phone=String(body.phone||"").trim();
-        if(!phone)throw new Error("أدخل رقم هاتف المستلم.");
-        const {data:matches,error}=await admin.from("profiles").select("id,full_name,phone,account_status").eq("phone",phone).neq("id",user.id).limit(2);
+        const rawPhone=String(body.phone||"").trim();
+        if(!rawPhone)throw new Error("أدخل رقم هاتف المستلم.");
+        const digits=rawPhone.replace(/\\D/g,"");
+        const national=digits.startsWith("970")||digits.startsWith("972")?"0"+digits.slice(3):digits;
+        const local=national.startsWith("0")?national:"0"+national;
+        const subscriber=local.slice(1);
+        const phoneCandidates=[...new Set([rawPhone,local,"+970"+subscriber,"+972"+subscriber])];
+        const {data:matches,error}=await admin.from("profiles").select("id,full_name,phone,account_status").in("phone",phoneCandidates).neq("id",user.id).limit(2);
         if(error)fail(error);
         if(!matches||matches.length!==1)throw new Error("لم يتم العثور على مستلم واحد بهذا الرقم.");
         const recipient=matches[0];
