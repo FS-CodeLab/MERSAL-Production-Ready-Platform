@@ -1,0 +1,14 @@
+{
+ "id":"/",
+ "name":"مِرسال للنقليات والخدمات اللوجستية",
+ "short_name":"مِرسال",
+ "description":"مِرسال… طريقك الأسرع للوصول",
+ "lang":"ar",
+ "dir":"rtl",
+ "start_url":"/",
+ "scope":"/",
+ "display":"standalone",
+ "background_color":"#f7f5ef",
+ "theme_color":"#101d32",
+ "icons":[{"src":"/icons/mersal.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}]
+}
