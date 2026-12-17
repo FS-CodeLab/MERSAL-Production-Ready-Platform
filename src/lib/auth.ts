@@ -1,7 +1,9 @@
 import { redirect } from "next/navigation";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import type { AppRole } from "@/lib/roles";
+export type { AppRole } from "@/lib/roles";
+export { portalForRoles } from "@/lib/roles";
 
-export type AppRole = "citizen" | "captain" | "business" | "employee" | "admin";
 export type SessionProfile = { id: string; full_name: string; phone: string | null; email: string | null };
 export type SessionContext = { userId: string; profile: SessionProfile | null; roles: AppRole[] };
 
@@ -29,9 +31,3 @@ export async function requireRoles(allowed: AppRole[]) {
   return session;
 }
 
-export function portalForRoles(roles: AppRole[]) {
-  if (roles.includes("admin") || roles.includes("employee")) return "/admin";
-  if (roles.includes("captain") || roles.includes("business")) return "/portal";
-  if (roles.includes("citizen")) return "/customer";
-  return "/unauthorized";
-}
