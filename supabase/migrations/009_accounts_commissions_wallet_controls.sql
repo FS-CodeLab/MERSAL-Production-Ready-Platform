@@ -388,13 +388,18 @@ set search_path = public
 as $$
 begin
   if auth.uid() is not null
-     and not exists (select 1 from public.user_roles where user_id=auth.uid() and role='admin')
-     and (
-       new.customer_markup_enabled is distinct from old.customer_markup_enabled
+     and not exists (select 1 from public.user_roles where user_id=auth.uid() and role='admin') then
+    if tg_op = 'INSERT' then
+      if new.customer_markup_enabled is not null
+         or new.customer_markup_mode is not null
+         or new.customer_markup_value is not null then
+        raise exception 'إعداد رسوم مِرسال على المنتجات من صلاحية مدير النظام فقط';
+      end if;
+    elsif new.customer_markup_enabled is distinct from old.customer_markup_enabled
        or new.customer_markup_mode is distinct from old.customer_markup_mode
-       or new.customer_markup_value is distinct from old.customer_markup_value
-     ) then
-    raise exception 'إعداد رسوم مِرسال على المنتجات من صلاحية مدير النظام فقط';
+       or new.customer_markup_value is distinct from old.customer_markup_value then
+      raise exception 'إعداد رسوم مِرسال على المنتجات من صلاحية مدير النظام فقط';
+    end if;
   end if;
   return new;
 end;
@@ -402,5 +407,5 @@ $$;
 revoke all on function public.mersal_protect_product_markup() from public;
 drop trigger if exists mersal_protect_product_markup on public.business_products;
 create trigger mersal_protect_product_markup
-before update on public.business_products
+before insert or update on public.business_products
 for each row execute function public.mersal_protect_product_markup();
