@@ -1,2 +1,5 @@
-import { ModulePage } from "@/components/module-page";
-export default function Page(){return <ModulePage module="orders"/>}
+import { callMersalApi } from "@/lib/api";
+import { CustomerOrdersWorkspace } from "@/components/customer-orders-workspace";
+type Dashboard={orders:Array<{id:string;business_id:string|null;order_number:string|null;status:string;total:number;created_at:string;delivery_address:string|null}>};
+type Inbox={conversations:Array<{id:string;business_id:string;business_name:string;order_id:string|null;subject:string|null;status:string;last_message_at:string}>;messages:Array<{id:string;conversation_id:string;sender_id:string;sender_role:string;message:string;created_at:string}>};
+export default async function CustomerOrdersPage(){try{const [d,i]=await Promise.all([callMersalApi<Dashboard>({action:"dashboard"}),callMersalApi<Inbox>({action:"citizen.list_business_conversations"})]);return <CustomerOrdersWorkspace orders={d.orders||[]} conversations={i.conversations||[]} messages={i.messages||[]}/>;}catch(e){return <div className="notice notice-error">{e instanceof Error?e.message:"تعذر تحميل طلباتك."}</div>}}
