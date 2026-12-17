@@ -79,3 +79,6 @@
 .account-notice b{font-size:13px}
 .account-notice-warning{background:#fff8e8;border-color:#ead7aa;color:#795b20}
 .account-notice-danger{background:#fff0f0;border-color:#e8c1c1;color:#913b3b}
+
+.account-statement-links{display:flex;flex-wrap:wrap;gap:7px;margin-top:5px}
+.account-statement-links .statement-open-btn{padding:6px 9px;font-size:10px}
