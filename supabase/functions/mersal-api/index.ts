@@ -171,7 +171,7 @@ Deno.serve(async req => {
             return {...product,merchant_markup:Number(markup.toFixed(2)),customer_price:Number((base+markup).toFixed(2))};
           });
           const { data: methods, error: methodsError } = await admin.from("payment_methods")
-            .select("id,name,account_name,account_number,instructions")
+            .select("id,name,account_name,account_number,instructions,logo_path")
             .eq("active", true).order("name");
           if (methodsError) fail(methodsError);
           paymentMethods = methods || [];
@@ -206,7 +206,7 @@ Deno.serve(async req => {
               .eq("status", "pending").order("created_at", { ascending: true }).limit(50),
             admin.from("professional_applications").select("id,user_id,application_type,full_name,phone,business_name,business_type,vehicle_type,city,work_zone,address,documents,status,created_at")
               .eq("status", "pending").order("created_at", { ascending: true }).limit(50),
-            admin.from("payment_methods").select("id,name,account_name,account_number,instructions,active").order("name"),
+            admin.from("payment_methods").select("id,name,account_name,account_number,instructions,logo_path,active").order("name"),
             admin.from("delivery_zones").select("id,name,active,parent_id,zone_level,accepting_orders,service_paused,pause_reason,sort_order").order("sort_order").order("name"),
             admin.from("delivery_prices").select("id,from_zone,to_zone,price,included_km,extra_km_rate,minimum_fee,active").order("from_zone"),
             admin.from("business_profiles").select("user_id,business_name,business_type,city,zone_id,accepting_orders,service_paused,pause_reason").order("business_name")
@@ -1019,6 +1019,7 @@ Deno.serve(async req => {
           account_name: String(body.account_name || "").trim(),
           account_number: String(body.account_number || "").trim(),
           instructions: String(body.instructions || "").trim(),
+          logo_path: String(body.logo_path || "").trim() || null,
           active: body.active !== false
         };
         if (!record.name || !record.account_number) throw new Error("اسم وسيلة الدفع ورقم الحساب مطلوبان");
