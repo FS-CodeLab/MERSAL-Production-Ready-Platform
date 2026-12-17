@@ -710,6 +710,7 @@ Deno.serve(async req => {
         const {data:result,error}=await admin.from("business_messages").insert({conversation_id:conversation.id,sender_id:user.id,sender_role:"business",message}).select("id,conversation_id,sender_id,sender_role,message,created_at").single();
         if(error)fail(error);
         await admin.from("business_conversations").update({last_message_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq("id",conversation.id);
+        await createUserNotification(conversation.customer_id,"رسالة جديدة من المنشأة",message.slice(0,240),"business_message","/customer/orders");
         await sendUserPush(conversation.customer_id,"رسالة جديدة من المنشأة",message.slice(0,140),"/customer/orders");
         data=result; break;
       }
