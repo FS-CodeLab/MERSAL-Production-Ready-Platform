@@ -26,7 +26,7 @@ export async function getSessionContext(): Promise<SessionContext | null> {
 
 export async function requireRoles(allowed: AppRole[]) {
   const session = await getSessionContext();
-  if (!session) redirect("/login");
+  if (!session) redirect(allowed.length===1&&allowed[0]==="citizen"?"/customer/login":allowed.includes("admin")?"/admin/login":"/portal/login");
   if (!session.roles.some(role => allowed.includes(role))) redirect("/unauthorized");
   return session;
 }
