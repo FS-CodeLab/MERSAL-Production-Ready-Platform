@@ -114,7 +114,7 @@ Deno.serve(async req => {
         let paymentMethods: any[] = [];
         let zones: any[] = [], deliveryPrices: any[] = [];
         if (primaryRole === "citizen") {
-          const { data: p, error: productError } = await admin.from("business_products").select("id,business_id,name,description,category,price,image_path,customer_markup_enabled,customer_markup_mode,customer_markup_value,business_profiles!inner(business_name,accepting_orders,service_paused)").eq("active", true).eq("business_profiles.accepting_orders", true).eq("business_profiles.service_paused", false).order("created_at", { ascending: false }).limit(100);
+          const { data: p, error: productError } = await admin.from("business_products").select("id,business_id,name,description,category,price,image_path,customer_markup_enabled,customer_markup_mode,customer_markup_value,business_profiles!inner(business_name,accepting_orders,service_paused,zone_id)").eq("active", true).eq("business_profiles.accepting_orders", true).eq("business_profiles.service_paused", false).order("created_at", { ascending: false }).limit(100);
           if (productError) fail(productError);
           const { data: markupRows, error: markupError } = await admin.from("platform_settings")
             .select("setting_key,setting_value").in("setting_key",["merchant_markup_enabled","merchant_markup_mode","merchant_markup_value"]);
@@ -170,7 +170,7 @@ Deno.serve(async req => {
             admin.from("payment_methods").select("id,name,account_name,account_number,instructions,active").order("name"),
             admin.from("delivery_zones").select("id,name,active,parent_id,zone_level,accepting_orders,service_paused,pause_reason,sort_order").order("sort_order").order("name"),
             admin.from("delivery_prices").select("id,from_zone,to_zone,price,included_km,extra_km_rate,minimum_fee,active").order("from_zone"),
-            admin.from("business_profiles").select("user_id,business_name,business_type,city,accepting_orders,service_paused,pause_reason").order("business_name")
+            admin.from("business_profiles").select("user_id,business_name,business_type,city,zone_id,accepting_orders,service_paused,pause_reason").order("business_name")
           ]);
           if (usersResult.error) fail(usersResult.error);
           if (ordersResult.error) fail(ordersResult.error);
@@ -233,6 +233,25 @@ Deno.serve(async req => {
           payment_methods: paymentMethods, professional_status: application?.status || null,
           application, business, products, stats, topups, withdrawals, applications, admin_payment_methods: adminPaymentMethods, zones, delivery_prices: deliveryPrices, operational_settings: operationalSettings, businesses, users
         };
+        break;
+      }
+      case "citizen.create_order": {
+        requireRole("citizen");
+        const items = Array.isArray(body.items) ? body.items : [];
+        const {data:result,error}=await userDb.rpc("create_citizen_order_secure",{
+          p_business_id:String(body.business_id||""),
+          p_to_zone:String(body.to_zone||""),
+          p_delivery_address:String(body.delivery_address||""),
+          p_notes:String(body.notes||""),
+          p_items:items,
+          p_idempotency_key:String(body.idempotency_key||"")
+        });
+        if(error)fail(error);
+        const order=result as {order_id:string;order_number:string;total:number;status:string;replayed?:boolean};
+        if(!order.replayed){
+          await sendUserPush(String(body.business_id),"طلب جديد في مِرسال","وصل طلب جديد "+String(order.order_number||"")+" بقيمة "+String(order.total||0)+" شيكل.","/portal/business");
+        }
+        data=order;
         break;
       }
       case "citizen.submit_topup": {
@@ -692,9 +711,18 @@ Deno.serve(async req => {
         if (typeof body.accepting_orders === "boolean") record.accepting_orders = body.accepting_orders;
         if (typeof body.service_paused === "boolean") record.service_paused = body.service_paused;
         if (body.pause_reason !== undefined) record.pause_reason = String(body.pause_reason || "").trim().slice(0,240) || null;
+        if (body.zone_id !== undefined) {
+          const zoneId = body.zone_id ? String(body.zone_id) : null;
+          if (zoneId) {
+            const {data:zone,error:zoneError}=await admin.from("delivery_zones").select("id").eq("id",zoneId).maybeSingle();
+            if(zoneError)fail(zoneError);
+            if(!zone)throw new Error("منطقة المنشأة غير موجودة");
+          }
+          record.zone_id = zoneId;
+        }
         const { data: result, error } = await admin.from("business_profiles").update(record)
           .eq("user_id",body.business_id)
-          .select("user_id,business_name,accepting_orders,service_paused,pause_reason").single();
+          .select("user_id,business_name,zone_id,accepting_orders,service_paused,pause_reason").single();
         if (error) fail(error);
         await admin.from("audit_logs").insert({user_id:user.id,action:"admin.business_operations_updated",details:{...result,changes:record}});
         data = result;
