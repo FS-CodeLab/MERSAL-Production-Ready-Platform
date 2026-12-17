@@ -6,6 +6,7 @@ import { AdminAccountControls,AdminWalletReversalPanel } from "@/components/admi
 import { WalletStatementButton,TreasuryStatementButton } from "@/components/wallet-statement";
 import { PushNotificationControl,LocationShareControl } from "@/components/device-permissions";
 import { PaymentProvidersAdmin } from "@/components/payment-providers-admin";
+import { CustomerStorefront } from "@/components/customer-storefront";
 
 type Row = Record<string, unknown> & { business_profiles?: { business_name?: string } };
 type ManagedUser = {
@@ -15,7 +16,7 @@ type ManagedUser = {
  wallets?:Array<{id:string;balance:number;currency:string;wallet_type:string}>;
 };
 type Zone = {id:string;name:string;active:boolean;parent_id:string|null;zone_level:"city"|"area"|"neighborhood"|"street";accepting_orders:boolean;service_paused:boolean;pause_reason?:string|null};
-type Business = {user_id:string;business_name:string;business_type:string;city:string|null;accepting_orders:boolean;service_paused:boolean;pause_reason:string|null};
+type Business = {user_id:string;business_name:string;business_type:string;city:string|null;zone_id:string|null;accepting_orders:boolean;service_paused:boolean;pause_reason:string|null};
 type DashboardData = {
  profile?:{account_status?:string;account_status_reason?:string|null};
  roles?:string[];
@@ -54,7 +55,8 @@ export async function ModulePage({module}:{module:string}){
  {data.profile?.account_status==="warned"&&<div className="account-notice account-notice-warning"><b>تنبيه من إدارة مِرسال</b><span>{data.profile.account_status_reason||"يرجى مراجعة الدعم."}</span></div>}
  {data.profile?.account_status==="suspended"&&<div className="account-notice account-notice-danger"><b>حسابك موقوف مؤقتًا</b><span>{data.profile.account_status_reason||"تم تعليق العمليات على حسابك."}</span></div>}
  <div className="page-intro"><span className="eyebrow">خدمات مِرسال</span><h2>{c.title}</h2><p>{c.description}</p></div>
- {module==="addresses"&&<LocationShareControl/>}\n {module==="settings"&&data.roles?.includes("admin")&&<><OperationalSettingsPanel settings={data.operational_settings||{}} zones={data.zones||[]}/><MerchantOperationsPanel businesses={data.businesses||[]}/></>}
+ {module==="addresses"&&<LocationShareControl/>}\n {module==="settings"&&data.roles?.includes("admin")&&<><OperationalSettingsPanel settings={data.operational_settings||{}} zones={data.zones||[]}/><MerchantOperationsPanel businesses={data.businesses||[]} zones={data.zones||[]}/></>}
+ {module==="discover"&&data.roles?.includes("citizen")&&<CustomerStorefront products={data.products as any[]||[]} zones={data.zones||[]} deliveryPrices={data.delivery_prices as any[]||[]}/>}
  {module==="users"&&data.roles?.includes("admin")&&<AdminAccountControls users={data.users||[]}/>}
  {module==="accounting"&&data.roles?.includes("admin")&&<><TreasuryStatementButton/><AdminWalletReversalPanel users={data.users||[]}/></>}
  {module==="products"&&data.roles?.includes("business")&&<ProductForm/>}
@@ -63,6 +65,6 @@ export async function ModulePage({module}:{module:string}){
  {module==="businesses"&&<AdminReviewQueue items={data.applications||[]} kind="application"/>}
  {module==="payments"&&data.roles?.includes("admin")&&<PaymentProvidersAdmin initialMethods={(data.admin_payment_methods||[]) as Array<{id:string;name:string;account_name:string;account_number:string;instructions:string;active:boolean}>}/>}
  {module==="payments"&&<div className="panel-card"><h3>طلبات الشحن والسحب</h3><p className="muted">مراجعة الطلبات المالية متاحة من مركز الإدارة بعد تحميل بيانات الطلبات المعلقة.</p><AdminReviewQueue items={data.topups||[]} kind="topup"/><AdminReviewQueue items={data.withdrawals||[]} kind="withdrawal"/></div>}
- {rows.length>0?<div className="table-wrap"><table><thead><tr>{c.headers.map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>{rows.map((r,i)=><tr key={String(r.id||i)}>{module==="discover"?<><td>{String(r.name||"—")}</td><td>{String(r.business_profiles?.business_name||"—")}</td><td>{String(r.category||"—")}</td><td><b>{new Intl.NumberFormat("ar-PS",{style:"currency",currency:"ILS"}).format(Number(r.customer_price??r.price??0))}</b>{Number(r.merchant_markup||0)>0&&<small className="catalog-price-note">سعر المتجر {Number(r.price).toFixed(2)} + رسوم مِرسال {Number(r.merchant_markup).toFixed(2)}</small>}</td></>:<><td>{String(r.name||r.description||r.id||"—")}</td><td>{String(r.status||r.category||r.kind||"—")}</td><td>{String(r.total??r.price??r.amount??"—")}</td><td>{String(r.created_at||r.active||"—")}</td></>}</tr>)}</tbody></table></div>:<div className="panel-card"><h3>بيانات الوحدة</h3><p className="muted">{module==="products"?"أضف منتجاتك من النموذج أعلاه.":module==="wallet"?"تظهر الحركات هنا عند توفرها في حسابك.":"لا توجد سجلات لعرضها حاليًا، أو أن الوحدة تحتاج استكمال الربط بعد تدقيق قاعدة البيانات."}</p></div>}
+ {module!=="discover"&&rows.length>0?<div className="table-wrap"><table><thead><tr>{c.headers.map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>{rows.map((r,i)=><tr key={String(r.id||i)}>{module==="discover"?<><td>{String(r.name||"—")}</td><td>{String(r.business_profiles?.business_name||"—")}</td><td>{String(r.category||"—")}</td><td><b>{new Intl.NumberFormat("ar-PS",{style:"currency",currency:"ILS"}).format(Number(r.customer_price??r.price??0))}</b>{Number(r.merchant_markup||0)>0&&<small className="catalog-price-note">سعر المتجر {Number(r.price).toFixed(2)} + رسوم مِرسال {Number(r.merchant_markup).toFixed(2)}</small>}</td></>:<><td>{String(r.name||r.description||r.id||"—")}</td><td>{String(r.status||r.category||r.kind||"—")}</td><td>{String(r.total??r.price??r.amount??"—")}</td><td>{String(r.created_at||r.active||"—")}</td></>}</tr>)}</tbody></table></div>:module==="discover"?null:<div className="panel-card"><h3>بيانات الوحدة</h3><p className="muted">{module==="products"?"أضف منتجاتك من النموذج أعلاه.":module==="wallet"?"تظهر الحركات هنا عند توفرها في حسابك.":"لا توجد سجلات لعرضها حاليًا، أو أن الوحدة تحتاج استكمال الربط بعد تدقيق قاعدة البيانات."}</p></div>}
  </div>;
 }
