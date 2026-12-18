@@ -26,7 +26,12 @@ export function RegisterForm(){
    if(error)throw error;
    if(data.session){router.replace(next);router.refresh();return;}
    setNeedsOtp(true);setNotice("تم إنشاء طلب الحساب. أرسلنا رمز تحقق إلى رقم جوالك؛ أدخل الرمز لإكمال التسجيل والدخول تلقائيًا.");
-  }catch(e){setError(e instanceof Error?e.message:"تعذر إنشاء الحساب.");}
+  }catch(e){
+   const message=e instanceof Error?e.message:"تعذر إنشاء الحساب.";
+   setError(/phone signups are disabled|phone provider is disabled/i.test(message)
+    ?"تسجيل الحسابات برقم الجوال غير مفعّل في إعدادات مِرسال بعد. يلزم تفعيل Phone Signups من Supabase ثم إعداد مزوّد SMS للتحقق."
+    :message);
+  }
   finally{setBusy(false);}
  }
  async function verifyPhone(){
