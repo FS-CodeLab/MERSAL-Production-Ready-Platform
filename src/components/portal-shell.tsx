@@ -28,7 +28,36 @@ export function PortalShell({kind,session,children}:{kind:"customer"|"portal"|"a
   ...(grants.has("support.manage")?[{href:"support",label:"الدعم",icon:Headset}]:[]),
   ...(grants.has("settings.manage")?[{href:"settings",label:"الإعدادات التشغيلية",icon:Settings}]:[])
  ];
- const nav=kind==="customer"?customer:kind==="portal"?operator.filter(item=>item.href===" "||item.href===""||item.href==="orders"||item.href==="wallet"||(session.roles.includes("captain")&&["captain","documents"].includes(item.href))||(session.roles.includes("business")&&["business","products","documents"].includes(item.href))):employee?employeeNav:admin;
+ const captainOnly = session.roles.includes("captain") && !session.roles.includes("business");
+ const businessOnly = session.roles.includes("business") && !session.roles.includes("captain");
+ const navGroups = kind === "customer"
+  ? [
+    {label:"الخدمات والطلبات",items:[customer[0],customer[3],customer[1],customer[4]]},
+    {label:"حساب المواطن",items:[customer[2],customer[5],customer[6],customer[7]]}
+   ]
+  : kind === "portal" && captainOnly
+   ? [
+     {label:"عمليات التوصيل",items:[{href:"captain",label:"مركز الكابتن",icon:Truck},{href:"orders",label:"سجل المهام",icon:ShoppingBag}]},
+     {label:"المحفظة والملف",items:[{href:"wallet",label:"المحفظة والمستحقات",icon:Wallet},{href:"documents",label:"الوثائق والتوثيق",icon:FileText}]}
+    ]
+   : kind === "portal" && businessOnly
+    ? [
+      {label:"تشغيل المنشأة",items:[operator[0],operator[1],operator[2],operator[3],operator[4]]},
+      {label:"الحساب والامتثال",items:[operator[5],operator[6]]}
+     ]
+    : kind === "portal"
+     ? [
+       {label:"مساحة التشغيل",items:operator.slice(0,6)},
+       {label:"الحساب والوثائق",items:operator.slice(6)}
+      ]
+     : employee
+      ? [{label:"المهام المصرح بها",items:employeeNav}]
+      : [
+        {label:"نظرة عامة",items:[admin[0],admin[1],admin[2]]},
+        {label:"إدارة المستخدمين والتشغيل",items:[admin[3],admin[4],admin[5],admin[6]]},
+        {label:"المالية والمدفوعات",items:[admin[7],admin[8]]},
+        {label:"المنصة والرقابة",items:[admin[9],admin[10],admin[11],admin[12]]}
+       ];
  const title=kind==="customer"?"بوابة العملاء":kind==="portal"?(session.roles.includes("business")&&!session.roles.includes("captain")?"بوابة المنشآت":session.roles.includes("captain")&&!session.roles.includes("business")?"بوابة الكابتن":"بوابة التشغيل"):"الإدارة المركزية";
  const roleLabels:Record<AppRole,string>={citizen:"عميل",captain:"كابتن",business:"منشأة",employee:"موظف",admin:"مدير النظام"};
  const base=kind==="customer"?"/customer":kind==="portal"?"/portal":"/admin";
@@ -36,7 +65,7 @@ export function PortalShell({kind,session,children}:{kind:"customer"|"portal"|"a
   <aside className="sidebar">
    <Link className="brand" href={base}><img className="brand-logo-small" src="https://i.postimg.cc/ZYH8CRgX/Gemini-Generated-Image-8f89947a9bcbd28f-(1).jpg" alt="شعار مِرسال"/><span><b>مِرسال</b><small>للنقليات والخدمات اللوجستية</small></span></Link>
    <div className="side-caption">{title}</div>
-   <nav>{nav.map(item=>{const Icon=item.icon;return <Link key={item.href} href={item.href?base+"/"+item.href:base} className="nav-link"><Icon size={18}/><span>{item.label}</span></Link>})}</nav>
+   <nav aria-label="التنقل الرئيسي">{navGroups.map(group=><div className="nav-group" key={group.label}><div className="nav-group-label">{group.label}</div><div className="nav-group-links">{group.items.map(item=>{const Icon=item.icon;return <Link key={item.href} href={item.href?base+"/"+item.href:base} className="nav-link"><Icon size={18}/><span>{item.label}</span></Link>})}</div></div>)}</nav>
    <div className="sidebar-bottom"><span className="status-dot"/> متصل بالخدمات <small>الإصدار 1.0</small></div>
   </aside>
   <main className="main-area">
