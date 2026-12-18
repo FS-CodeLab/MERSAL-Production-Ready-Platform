@@ -1,0 +1,68 @@
+name: Mersal Release Candidate Gate
+
+on:
+  push:
+    branches:
+      - "mersal-v2/release-candidate"
+  pull_request:
+    branches:
+      - "mersal-v2/production-upgrade"
+      - main
+    paths:
+      - "**"
+      - "!docs/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mersal-release-candidate-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate-and-package:
+    name: Validate and package Mersal
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: TypeScript validation
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Unit and security tests
+        run: npm test
+
+      - name: Production build
+        run: npm run build
+        env:
+          NEXT_TELEMETRY_DISABLED: "1"
+
+      - name: Package source release
+        if: success()
+        run: |
+          zip -r mersal-release-candidate.zip . \
+            -x ".git/*" "node_modules/*" ".next/*" ".netlify/*" \
+               ".env" ".env.*" "**/.env" "**/.env.*" \
+               "coverage/*" "playwright-report/*" "test-results/*"
+
+      - name: Upload release artifact
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mersal-release-candidate
+          path: mersal-release-candidate.zip
+          if-no-files-found: error
+          retention-days: 14
