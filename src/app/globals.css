@@ -378,3 +378,8 @@ a[href]:hover{opacity:.88}
 .application-status-details{display:flex;flex-wrap:wrap;gap:9px 18px;padding-top:12px;border-top:1px solid var(--line);color:var(--muted);font-size:12px}
 .permission-state{display:inline-block;margin-top:7px;color:#8b7040;font-size:11px;font-weight:800}
 @media(max-width:600px){.application-status-head{align-items:flex-start;flex-direction:column}.application-status-details{display:grid;gap:7px}}
+
+.review-reason-field{display:grid;gap:6px;min-width:min(260px,100%);font-size:11px;color:var(--muted);font-weight:800}
+.review-reason-field input{width:100%;border:1px solid var(--line);border-radius:10px;padding:9px 11px;background:#fff;color:var(--ink)}
+.review-application-meta{display:block;margin-top:5px;max-width:420px;line-height:1.7;overflow-wrap:anywhere}
+@media(max-width:700px){.review-reason-field{width:100%}}
