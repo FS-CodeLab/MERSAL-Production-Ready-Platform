@@ -50,20 +50,16 @@ jobs:
         env:
           NEXT_TELEMETRY_DISABLED: "1"
 
-      - name: Package source release
+      - name: Package tracked source files
         if: success()
         run: |
-          zip -r /tmp/mersal-release-candidate.zip . \
-            -x ".git/*" "node_modules/*" ".next/*" ".netlify/*" \
-               ".env" ".env.*" "**/.env" "**/.env.*" \
-               "coverage/*" "playwright-report/*" "test-results/*" \
-               "mersal-release-candidate.zip"
+          git archive --format=zip --output="$RUNNER_TEMP/mersal-release-candidate.zip" HEAD
 
       - name: Upload release artifact
         if: success()
         uses: actions/upload-artifact@v4
         with:
           name: mersal-release-candidate
-          path: /tmp/mersal-release-candidate.zip
+          path: ${{ runner.temp }}/mersal-release-candidate.zip
           if-no-files-found: error
           retention-days: 14
