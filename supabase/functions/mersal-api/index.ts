@@ -113,6 +113,94 @@ Deno.serve(async req => {
 
     let data: any = null;
     switch (body.action) {
+      case "professional.submit_application": {
+        if (!roleNames.includes("citizen") || roleNames.includes("captain") || roleNames.includes("business")) {
+          throw new Error("يجب استخدام حساب مواطن لإرسال طلب انضمام مهني.");
+        }
+        if (!user.phone || !user.phone_confirmed_at) {
+          throw new Error("يجب التحقق من رقم الجوال قبل إرسال طلب الانضمام.");
+        }
+        const payload = body.payload && typeof body.payload === "object" && !Array.isArray(body.payload) ? body.payload : {};
+        const applicationType = String(body.application_type || "");
+        if (!["captain", "business"].includes(applicationType)) throw new Error("نوع طلب الانضمام غير صالح.");
+        const fullName = String(payload.full_name || "").trim();
+        const phone = String(payload.phone || "").trim();
+        const city = String(payload.city || "").trim();
+        const workZone = String(payload.work_zone || "").trim();
+        const address = String(payload.address || "").trim();
+        const digits = (value:string) => value.replace(/\\D/g, "");
+        if (fullName.length < 4 || fullName.length > 120) throw new Error("أدخل الاسم الرباعي بشكل صحيح.");
+        if (digits(phone) !== digits(user.phone)) throw new Error("رقم الجوال في الطلب يجب أن يطابق رقم الحساب الموثّق.");
+        if (city.length < 2 || address.length < 5) throw new Error("المحافظة/المدينة والعنوان التفصيلي مطلوبان.");
+        if (workZone.length > 120) throw new Error("اسم المنطقة أطول من الحد المسموح.");
+        const submittedDocs = Array.isArray(payload.documents) ? payload.documents.slice(0, 15) : [];
+        const safeDocs = submittedDocs.filter((doc:any) =>
+          doc && typeof doc.storage_path === "string" &&
+          doc.storage_path.startsWith(user.id + "/application/") &&
+          ["application/pdf","image/jpeg","image/png"].includes(String(doc.mime_type || ""))
+        ).map((doc:any) => ({
+          document_type: String(doc.document_type || (applicationType + "_application")),
+          storage_path: String(doc.storage_path),
+          original_file_name: String(doc.original_file_name || "").slice(0,180),
+          mime_type: String(doc.mime_type),
+          file_size_bytes: Math.max(0, Number(doc.file_size_bytes || 0))
+        }));
+        if (!safeDocs.length) throw new Error("ارفع وثيقة هوية أو وثيقة داعمة واحدة على الأقل.");
+        const paths = safeDocs.map((doc:any) => doc.storage_path);
+        const { data: ownedDocs, error: docsError } = await admin.from("user_documents")
+          .select("storage_path").eq("user_id", user.id).in("storage_path", paths);
+        if (docsError) fail(docsError);
+        const ownedPaths = new Set((ownedDocs || []).map((doc:any) => doc.storage_path));
+        const verifiedDocs = safeDocs.filter((doc:any) => ownedPaths.has(doc.storage_path));
+        if (!verifiedDocs.length) throw new Error("لم يتم العثور على الملفات المرفوعة ضمن مستندات حسابك.");
+        const businessData = payload.business_data && typeof payload.business_data === "object" && !Array.isArray(payload.business_data)
+          ? payload.business_data : {};
+        let businessName:string|null = null, businessType:string|null = null, vehicleType:string|null = null;
+        if (applicationType === "captain") {
+          vehicleType = String(payload.vehicle_type || "").trim();
+          if (!["دراجة نارية","دراجة كهربائية","سيارة","وسيلة أخرى"].includes(vehicleType)) throw new Error("حدد وسيلة التوصيل.");
+        } else {
+          businessName = String(payload.business_name || "").trim();
+          businessType = String(payload.business_type || "").trim();
+          if (businessName.length < 2 || businessName.length > 160 || !businessType) throw new Error("اسم المنشأة ونوع النشاط مطلوبان.");
+          const { data: category, error: categoryError } = await admin.from("business_categories")
+            .select("slug").eq("slug", businessType).eq("active", true).maybeSingle();
+          if (categoryError) fail(categoryError);
+          if (!category) throw new Error("تصنيف المنشأة غير متاح حاليًا.");
+        }
+        const record = {
+          user_id: user.id, application_type: applicationType, full_name: fullName, phone: user.phone,
+          business_name: businessName, business_type: businessType, vehicle_type: vehicleType,
+          city, work_zone: workZone || null, address,
+          documents: verifiedDocs, business_data: businessData, status: "pending",
+          review_reason: null, reviewed_by: null, reviewed_at: null, updated_at: new Date().toISOString()
+        };
+        const { data: existing, error: existingError } = await admin.from("professional_applications")
+          .select("id,status").eq("user_id", user.id).eq("application_type", applicationType).maybeSingle();
+        if (existingError) fail(existingError);
+        let saved:any;
+        if (existing?.status === "pending") throw new Error("لديك طلب انضمام قيد المراجعة بالفعل. يمكنك متابعة حالته من حسابك.");
+        if (existing?.status === "approved") throw new Error("تم اعتماد طلبك سابقًا؛ افتح بوابة حسابك المهني.");
+        if (existing?.id) {
+          const { data: updated, error } = await admin.from("professional_applications")
+            .update(record).eq("id", existing.id).select("id,status").single();
+          if (error) fail(error);
+          saved = updated;
+        } else {
+          const { data: inserted, error } = await admin.from("professional_applications")
+            .insert(record).select("id,status").single();
+          if (error) fail(error);
+          saved = inserted;
+        }
+        const { error: auditError } = await admin.from("audit_logs").insert({
+          user_id: user.id, action: "professional_application_submitted",
+          details: { application_id: saved.id, application_type: applicationType, documents_count: verifiedDocs.length }
+        });
+        if (auditError) fail(auditError);
+        await createUserNotification(user.id, "تم استلام طلب الانضمام", "وصل طلبك إلى إدارة مِرسال وهو الآن قيد المراجعة. سنحدّثك عند اتخاذ القرار.", "application_update", "/apply");
+        data = { application_id: saved.id, status: saved.status, message: "تم استلام طلب انضمامك بنجاح وهو قيد المراجعة." };
+        break;
+      }
       case "me": {
         const { data: profile, error } = await admin.from("profiles")
           .select("id,full_name,phone,email").eq("id", user.id).single();
