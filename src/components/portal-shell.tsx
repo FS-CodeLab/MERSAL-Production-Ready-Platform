@@ -42,8 +42,8 @@ export function PortalShell({kind,session,children}:{kind:"customer"|"portal"|"a
     ]
    : kind === "portal" && businessOnly
     ? [
-      {label:"تشغيل المنشأة",items:[operator[0],operator[1],operator[2],operator[3],operator[4]]},
-      {label:"الحساب والامتثال",items:[operator[5],operator[6]]}
+      {label:"تشغيل المنشأة",items:[operator[0],operator[1],operator[3],operator[4]]},
+      {label:"الحساب والامتثال",items:[operator[2],operator[6]]}
      ]
     : kind === "portal"
      ? [
