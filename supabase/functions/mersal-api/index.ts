@@ -128,8 +128,8 @@ Deno.serve(async req => {
         const city = String(payload.city || "").trim();
         const workZone = String(payload.work_zone || "").trim();
         const address = String(payload.address || "").trim();
-        const digits = (value:string) => value.replace(/\\D/g, "");
-        if (fullName.length < 4 || fullName.length > 120 || (applicationType === "captain" && fullName.split(/\\s+/).length < 4)) throw new Error(applicationType === "captain" ? "أدخل الاسم الرباعي للكابتن." : "أدخل اسم صاحب المنشأة كاملًا.");
+        const digits = (value:string) => value.replace(/\D/g, "");
+        if (fullName.length < 4 || fullName.length > 120 || (applicationType === "captain" && fullName.split(/\s+/).length < 4)) throw new Error(applicationType === "captain" ? "أدخل الاسم الرباعي للكابتن." : "أدخل اسم صاحب المنشأة كاملًا.");
         if (digits(phone) !== digits(user.phone)) throw new Error("رقم الجوال في الطلب يجب أن يطابق رقم الحساب الموثّق.");
         if (city.length < 2 || address.length < 5) throw new Error("المحافظة/المدينة والعنوان التفصيلي مطلوبان.");
         if (workZone.length > 120) throw new Error("اسم المنطقة أطول من الحد المسموح.");
@@ -605,7 +605,7 @@ Deno.serve(async req => {
         requireRole("citizen", "captain", "business");
         const rawPhone=String(body.phone||"").trim();
         if(!rawPhone)throw new Error("أدخل رقم هاتف المستلم.");
-        const digits=rawPhone.replace(/\\D/g,"");
+        const digits=rawPhone.replace(/\D/g,"");
         const national=digits.startsWith("970")||digits.startsWith("972")?"0"+digits.slice(3):digits;
         const local=national.startsWith("0")?national:"0"+national;
         const subscriber=local.slice(1);
