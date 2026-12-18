@@ -36,17 +36,19 @@ async function reviewTopup(id,approved){let reason="";if(!approved){reason=promp
 async function reviewWithdrawal(id,paid){let reference="",reason="";if(paid){reference=prompt("أدخل مرجع عملية الدفع من مزود الخدمة:")||"";if(!reference.trim())return}else{reason=prompt("سبب رفض السحب:")||"";if(!reason.trim())return}if(!confirm(paid?"تأكيد تسوية السحب بعد التحقق من الدفع؟":"رفض السحب وإعادة المبلغ إلى المحفظة؟"))return;try{await Mersal.api("admin.review_withdrawal",{request_id:id,paid,provider_reference:reference,reason});msg("alert",paid?"تم تسجيل التسوية بمرجع المزود.":"تم رفض السحب وإعادة المبلغ.");await refresh()}catch(e){msg("alert",e.message,true)}}
 
 let selectedGrantCitizen=null;
+let pendingGrantRequestKey=null;
 function escapeGrantHtml(value){return String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]))}
 function grantMessage(text,error=false){const el=$("grantMsg");el.textContent=text;el.classList.remove("hidden");el.classList.toggle("error",error)}
 async function lookupGrantCitizen(){
  const btn=$("grantLookupBtn"),box=$("grantCitizenInfo");selectedGrantCitizen=null;$("grantSubmitBtn").disabled=true;box.classList.add("hidden");
  try{const phone=Mersal.normalizePhone($("grantPhone").value.trim());btn.disabled=true;btn.textContent="جارٍ التحقق...";
-  const result=await Mersal.api("admin.lookup_citizen_wallet",{phone});selectedGrantCitizen={id:result.citizen_id,wallet_id:result.wallet_id,phone:result.phone,currency:result.currency};
+  const result=await Mersal.api("admin.lookup_citizen_wallet",{phone});selectedGrantCitizen={id:result.citizen_id,wallet_id:result.wallet_id,phone:result.phone,currency:result.currency};pendingGrantRequestKey=null;
   box.textContent="تم التحقق من المواطن: "+result.full_name+" · "+result.phone+" · الرصيد الحالي: "+Number(result.balance).toFixed(2)+" "+result.currency;
   box.classList.remove("hidden","error");box.classList.add("success");$("grantSubmitBtn").disabled=false;
  }catch(e){box.textContent=e.message||"تعذر العثور على حساب مواطن مؤهل.";box.classList.remove("hidden","success");box.classList.add("error");grantMessage(e.message||"تعذر التحقق من الحساب.",true)}finally{btn.disabled=false;btn.textContent="التحقق من حساب المواطن"}
 }
-$("grantPhone")?.addEventListener("input",()=>{selectedGrantCitizen=null;$("grantSubmitBtn").disabled=true;$("grantCitizenInfo").classList.add("hidden")});
+$("grantPhone")?.addEventListener("input",()=>{selectedGrantCitizen=null;pendingGrantRequestKey=null;$("grantSubmitBtn").disabled=true;$("grantCitizenInfo").classList.add("hidden")});
+["grantAmount","grantReason"].forEach(id=>$(id)?.addEventListener("input",()=>{pendingGrantRequestKey=null}));
 async function submitWalletGrant(){
  if(!selectedGrantCitizen)throw new Error("تحقق من حساب المواطن أولاً");
  const amount=Number($("grantAmount").value),reason=$("grantReason").value.trim();
@@ -54,7 +56,7 @@ async function submitWalletGrant(){
  if(!reason) return grantMessage("سبب الإضافة ومصدر التمويل مطلوبان للتدقيق.",true);
  if(!confirm("تأكيد إضافة "+amount.toFixed(2)+" "+selectedGrantCitizen.currency+" إلى محفظة المواطن؟ لن يتم الخصم من محفظة المدير، وستسجل كمنحة ممولة من الشركة."))return;
  const btn=$("grantSubmitBtn");btn.disabled=true;
- try{const result=await Mersal.api("admin.grant_citizen_wallet",{citizen_id:selectedGrantCitizen.id,amount,currency:selectedGrantCitizen.currency,reason,request_key:crypto.randomUUID()});grantMessage("تمت إضافة الرصيد بنجاح. الرصيد الجديد: "+Number(result.balance).toFixed(2)+" "+result.currency+(result.duplicate?" · طلب مكرر لم يُضف مرة أخرى":""));$("grantAmount").value="";$("grantReason").value="";selectedGrantCitizen=null;$("grantSubmitBtn").disabled=true;await loadWalletGrants();await refresh();
+ try{const result=await Mersal.api("admin.grant_citizen_wallet",{citizen_id:selectedGrantCitizen.id,amount,currency:selectedGrantCitizen.currency,reason,request_key:(pendingGrantRequestKey||(pendingGrantRequestKey=crypto.randomUUID()))});pendingGrantRequestKey=null;grantMessage("تمت إضافة الرصيد بنجاح. الرصيد الجديد: "+Number(result.balance).toFixed(2)+" "+result.currency+(result.duplicate?" · طلب مكرر لم يُضف مرة أخرى":""));$("grantAmount").value="";$("grantReason").value="";selectedGrantCitizen=null;$("grantSubmitBtn").disabled=true;await loadWalletGrants();await refresh();
  }catch(e){grantMessage(e.message||"تعذر تنفيذ الإضافة.",true)}finally{btn.disabled=!selectedGrantCitizen}
 }
 async function loadWalletGrants(){try{const rows=await Mersal.api("admin.list_wallet_grants",{});render("walletGrantsList",rows||[],"لا توجد إضافات رصيد مسجلة.",x=>'<div class="item"><strong>'+escapeGrantHtml(x.full_name||x.citizen_id)+' · '+Number(x.amount).toFixed(2)+' '+escapeGrantHtml(x.currency)+'</strong><small>'+escapeGrantHtml(x.phone||"")+' · '+new Date(x.created_at).toLocaleString("ar")+'</small><p>'+escapeGrantHtml(x.reason)+'</p><small>مرجع القيد: '+escapeGrantHtml(x.wallet_transaction_id||x.id)+'</small></div>') }catch(e){render("walletGrantsList",[],"تعذر تحميل سجل الإضافات: "+(e.message||"خطأ"),()=>"")}}
