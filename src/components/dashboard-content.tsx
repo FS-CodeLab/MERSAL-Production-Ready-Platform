@@ -74,6 +74,10 @@ export async function DashboardContent({ kind }: { kind: "customer" | "portal" |
         <Metric label="طلبات الانضمام المعلقة" value={String(data.applications?.length ?? "—")} icon={<ShieldCheck />} />
         <Metric label="طلبات الشحن المعلقة" value={String(data.topups?.length ?? "—")} icon={<Clock3 />} />
         <Metric label="طلبات السحب المعلقة" value={String(data.withdrawals?.length ?? "—")} icon={<Wallet />} />
+      </> : isEmployee ? <>
+        <Metric label="الطلبات المسموح بعرضها" value={String(orders.length)} icon={<PackageCheck />} />
+        <Metric label="الصلاحيات المفعّلة" value={String(grants.size)} icon={<ShieldCheck />} />
+        <Metric label="آخر تحديث" value="مباشر من النظام" icon={<Clock3 />} />
       </> : <>
         <Metric label="رصيد المحفظة" value={data.wallet ? money(data.wallet.balance, data.wallet.currency) : "غير متاحة"} icon={<Wallet />} />
         <Metric label="الطلبات المعروضة" value={String(orders.length)} icon={<PackageCheck />} />
