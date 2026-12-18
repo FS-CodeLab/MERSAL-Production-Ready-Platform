@@ -36,7 +36,7 @@ export async function DashboardContent({ kind }: { kind: "customer" | "portal" |
   const isAdmin = kind === "admin" && (data.roles || []).includes("admin");
   const isEmployee = kind === "admin" && (data.roles || []).includes("employee") && !isAdmin;
   const grants = new Set(data.employee_permissions || []);
-  const employeeLinks: Array<[string,string]> = [
+  const employeeLinks = [
     ...(grants.has("orders.read")||grants.has("orders.assign")||grants.has("orders.manage")?[["إدارة الطلبات","/admin/orders"] as [string,string]]:[]),
     ...(grants.has("users.manage")?[["المستخدمون","/admin/users"] as [string,string]]:[]),
     ...(grants.has("businesses.manage")||grants.has("applications.review")||grants.has("captains.review")||grants.has("businesses.review")?[["المنشآت والكباتن","/admin/businesses"] as [string,string]]:[]),
@@ -45,7 +45,7 @@ export async function DashboardContent({ kind }: { kind: "customer" | "portal" |
     ...(grants.has("coupons.manage")?[["الكوبونات","/admin/coupons"] as [string,string]]:[]),
     ...(grants.has("support.manage")?[["الدعم","/admin/support"] as [string,string]]:[]),
     ...(grants.has("settings.manage")?[["الإعدادات التشغيلية","/admin/settings"] as [string,string]]:[])
-  ];
+  ] as Array<[string,string]>;
   const quickLinks = (isEmployee ? employeeLinks : kind === "customer"
     ? [["اكتشف المتاجر", "/customer/discover"], ["طلباتي", "/customer/orders"], ["محفظتي", "/customer/wallet"]]
     : kind === "portal"
