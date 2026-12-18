@@ -129,7 +129,7 @@ Deno.serve(async req => {
         const workZone = String(payload.work_zone || "").trim();
         const address = String(payload.address || "").trim();
         const digits = (value:string) => value.replace(/\\D/g, "");
-        if (fullName.length < 4 || fullName.length > 120) throw new Error("أدخل الاسم الرباعي بشكل صحيح.");
+        if (fullName.length < 4 || fullName.length > 120 || (applicationType === "captain" && fullName.split(/\\s+/).length < 4)) throw new Error(applicationType === "captain" ? "أدخل الاسم الرباعي للكابتن." : "أدخل اسم صاحب المنشأة كاملًا.");
         if (digits(phone) !== digits(user.phone)) throw new Error("رقم الجوال في الطلب يجب أن يطابق رقم الحساب الموثّق.");
         if (city.length < 2 || address.length < 5) throw new Error("المحافظة/المدينة والعنوان التفصيلي مطلوبان.");
         if (workZone.length > 120) throw new Error("اسم المنطقة أطول من الحد المسموح.");
