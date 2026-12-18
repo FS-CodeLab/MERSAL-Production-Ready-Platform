@@ -5,6 +5,7 @@ import { callMersalApi } from "@/lib/api";
 type DashboardData = {
   profile?: { full_name?: string; account_status?: string; account_status_reason?: string | null; account_status_until?: string | null };
   roles?: string[];
+  employee_permissions?: string[];
   wallet?: { balance: number; currency: string } | null;
   orders?: Array<{ id: string; status: string; total: number; created_at: string }>;
   products?: Array<{ id: string; name: string; price: number; active: boolean }>;
@@ -32,8 +33,20 @@ export async function DashboardContent({ kind }: { kind: "customer" | "portal" |
   }
 
   const orders = data.orders || [];
-  const isAdmin = kind === "admin";
-  const quickLinks = kind === "customer"
+  const isAdmin = kind === "admin" && (data.roles || []).includes("admin");
+  const isEmployee = kind === "admin" && (data.roles || []).includes("employee") && !isAdmin;
+  const grants = new Set(data.employee_permissions || []);
+  const employeeLinks: Array<[string,string]> = [
+    ...(grants.has("orders.read")||grants.has("orders.assign")||grants.has("orders.manage")?[["إدارة الطلبات","/admin/orders"] as [string,string]]:[]),
+    ...(grants.has("users.manage")?[["المستخدمون","/admin/users"] as [string,string]]:[]),
+    ...(grants.has("businesses.manage")||grants.has("applications.review")||grants.has("captains.review")||grants.has("businesses.review")?[["المنشآت والكباتن","/admin/businesses"] as [string,string]]:[]),
+    ...(grants.has("finance.read")||grants.has("finance.approve")?[["المحاسبة","/admin/accounting"],["المدفوعات","/admin/payments"] as [string,string]]:[]),
+    ...(grants.has("documents.review")?[["مراجعة الوثائق","/admin/documents"] as [string,string]]:[]),
+    ...(grants.has("coupons.manage")?[["الكوبونات","/admin/coupons"] as [string,string]]:[]),
+    ...(grants.has("support.manage")?[["الدعم","/admin/support"] as [string,string]]:[]),
+    ...(grants.has("settings.manage")?[["الإعدادات التشغيلية","/admin/settings"] as [string,string]]:[])
+  ];
+  const quickLinks = isEmployee ? employeeLinks : kind === "customer"
     ? [["اكتشف المتاجر", "/customer/discover"], ["طلباتي", "/customer/orders"], ["محفظتي", "/customer/wallet"]]
     : kind === "portal"
       ? [["إدارة الطلبات", "/portal/orders"], ["المنتجات", "/portal/products"], ["المحفظة والمستحقات", "/portal/wallet"]]
@@ -47,7 +60,7 @@ export async function DashboardContent({ kind }: { kind: "customer" | "portal" |
 
   return <div className="dashboard-stack">
     <div className="welcome-panel">
-      <div><span className="eyebrow">مِرسال • طريقك الأسرع للوصول</span><h2>{isAdmin ? "مركز التحكم والإدارة" : kind === "portal" ? "مساحة العمل والتشغيل" : "كل خدماتك في مكان واحد"}</h2><p>{isAdmin ? "متابعة العمليات والطلبات والعمليات المالية من مركز موحد، ببيانات مباشرة من قاعدة مِرسال." : kind === "portal" ? "إدارة نشاطك وطلباتك ومستحقاتك من بوابة واحدة." : "تصفح الخدمات واطلب ما تحتاجه وتابع طلباتك بسهولة."}</p></div>
+      <div><span className="eyebrow">مِرسال • طريقك الأسرع للوصول</span><h2>{isAdmin ? "مركز التحكم والإدارة" : isEmployee ? "مساحة الموظف وصلاحياته" : kind === "portal" ? "مساحة العمل والتشغيل" : "كل خدماتك في مكان واحد"}</h2><p>{isAdmin ? "متابعة العمليات والطلبات والعمليات المالية من مركز موحد، ببيانات مباشرة من قاعدة مِرسال." : isEmployee ? "تظهر هنا الخدمات والبيانات المسموح بها وفق الصلاحيات التي منحها لك مدير النظام." : kind === "portal" ? "إدارة نشاطك وطلباتك ومستحقاتك من بوابة واحدة." : "تصفح الخدمات واطلب ما تحتاجه وتابع طلباتك بسهولة."}</p></div>
       <div className="welcome-emblem">مِرسال</div>
     </div>
 
@@ -70,6 +83,7 @@ export async function DashboardContent({ kind }: { kind: "customer" | "portal" |
 
     <div className="section-heading"><div><h3>الوصول السريع</h3><p>انتقل مباشرة إلى الخدمات المتاحة حسب صلاحياتك.</p></div></div>
     <div className="quick-grid">{quickLinks.map(([label, href]) => <Link className="quick-card" href={href} key={href}><span>{label}</span><ArrowUpLeft size={18} /></Link>)}</div>
+    {isEmployee && quickLinks.length === 0 && <div className="panel-card"><h3>لا توجد صلاحيات تشغيلية بعد</h3><p className="muted">يرجى التواصل مع مدير النظام لمنحك الصلاحيات المناسبة لمهامك.</p></div>}
 
     {isAdmin && <>
       <div className="section-heading"><div><h3>حالة تشغيل المنصة</h3><p>الحالة المعروضة مأخوذة من إعدادات Supabase الحالية، ولا يتم افتراض قيم غير مسجلة.</p></div><Settings2 size={19} /></div>
