@@ -7,7 +7,7 @@ export class MersalApiError extends Error {
 export class MersalPartnerClient {
   constructor({ baseUrl, clientId, secret, fetchImpl = fetch }) {
     if (!baseUrl || !clientId || !secret) throw new Error("baseUrl, clientId and secret are required");
-    this.baseUrl = baseUrl.replace(/\\/$/, "");
+    this.baseUrl = baseUrl.replace(/\/$/, "");
     this.clientId = clientId;
     this.secret = secret;
     this.fetch = fetchImpl;
@@ -18,7 +18,7 @@ export class MersalPartnerClient {
     const nonce = randomUUID();
     const rawBody = body === undefined ? "" : JSON.stringify(body);
     const bodyHash = createHash("sha256").update(rawBody).digest("hex");
-    const canonical = [method.toUpperCase(), path, timestamp, nonce, bodyHash].join("\\n");
+    const canonical = [method.toUpperCase(), path, timestamp, nonce, bodyHash].join("\n");
     const signature = createHmac("sha256", this.secret).update(canonical).digest("hex");
     const response = await this.fetch(this.baseUrl + path, {
       method,
