@@ -75,7 +75,12 @@ export function ProfessionalApplicationForm({categories}:{categories:Category[]}
     if(data.session&&data.user){await completeApplication(data.user.id);}
     else{setNeedsOtp(true);setSuccess("تم إنشاء طلب التحقق. أدخل رمز SMS المرسل إلى رقمك لإكمال التسجيل وإرسال طلب الانضمام.");}
    }
-  }catch(e){setError(e instanceof Error?e.message:"تعذر إرسال طلب الانضمام.");}
+  }catch(e){
+   const message=e instanceof Error?e.message:"تعذر إرسال طلب الانضمام.";
+   setError(/phone signups are disabled|phone provider is disabled/i.test(message)
+    ?"تسجيل الحسابات برقم الجوال غير مفعّل في إعدادات مِرسال. يجب تفعيل Phone Signups في Supabase وإعداد مزوّد SMS قبل إنشاء الحساب والتحقق."
+    :message);
+  }
   finally{setBusy(false);}
  }
  async function verifyPhone(){
