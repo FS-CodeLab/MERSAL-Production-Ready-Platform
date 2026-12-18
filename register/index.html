@@ -1,5 +1,83 @@
-<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>إنشاء حساب المواطن | مِرسال</title><link rel="stylesheet" href="../shared/style.css"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="../shared/config.js"></script><script src="../shared/client.js"></script></head><body><header><div class="brand">مِرسال<small>طريقك الأسرع للوصول</small></div><span class="pill">حساب المواطن</span></header><main><section class="card login"><div class="intro"><h1>ابدأ مشوارك مع مِرسال</h1><p>حساب واحد لطلباتك ومحفظتك وخدمات التوصيل.</p></div><div id="signupFields"><label>الاسم الكامل</label><input id="name" autocomplete="name" placeholder="الاسم الرباعي"><label>رقم الجوال بصيغة دولية</label><input id="phone" type="tel" autocomplete="tel" placeholder="+97059XXXXXXX"><label>كلمة المرور</label><input id="password" type="password" autocomplete="new-password" minlength="8" placeholder="8 أحرف على الأقل"><button id="signupBtn" onclick="signup()">إنشاء حساب</button></div><div id="otpBox" class="hidden"><label>رمز التحقق المرسل إلى جوالك</label><input id="otp" inputmode="numeric" autocomplete="one-time-code" placeholder="رمز SMS"><button onclick="verify()">تأكيد رقم الجوال</button></div><div id="notice" class="notice hidden"></div><p class="muted">باستمرارك، توافق على شروط استخدام مِرسال وسياسة الخصوصية.</p><div class="toolbar"><a href="../index.html">العودة للرئيسية</a><a href="../citizen/">لدي حساب بالفعل</a></div></section></main><footer>مِرسال للنقليات والخدمات اللوجستية</footer><script>
-const $=id=>document.getElementById(id);function note(t,e=false){$("notice").textContent=t;$("notice").classList.remove("hidden");$("notice").classList.toggle("error",e)}
-async function signup(){const full_name=$("name").value.trim(),phone=$("phone").value.trim(),password=$("password").value;if(!full_name||!phone||password.length<8){note("أدخل الاسم ورقم الجوال وكلمة مرور من 8 أحرف على الأقل.",true);return}try{$("signupBtn").disabled=true;const {data,error}=await Mersal.db.auth.signUp({phone,password,options:{data:{full_name,phone}}});if(error)throw error;if(data.session){note("تم إنشاء الحساب وتسجيل الدخول بنجاح. يمكنك الانتقال إلى بوابة المواطن.");$("signupFields").classList.add("hidden");return}$("signupFields").classList.add("hidden");$("otpBox").classList.remove("hidden");note("أرسلنا رمز تحقق إلى رقمك. أدخل الرمز لإكمال إنشاء الحساب.")}catch(e){note(e.message,true)}finally{$("signupBtn").disabled=false}}
-async function verify(){try{const {error}=await Mersal.db.auth.verifyOtp({phone:$("phone").value.trim(),token:$("otp").value.trim(),type:"sms"});if(error)throw error;note("تم التحقق وإنشاء حسابك. يمكنك الآن تسجيل الدخول إلى بوابة المواطن.");$("otpBox").classList.add("hidden")}catch(e){note(e.message,true)}}
-</script></body></html>
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#174b3a">
+<title>إنشاء حساب المواطن | مِرسال</title>
+<link rel="stylesheet" href="../shared/style.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="../shared/config.js"></script><script src="../shared/client.js"></script>
+</head>
+<body>
+<header><div class="brand">مِرسال<small>TRANSPORT & LOGISTICS SERVICES</small></div><span class="pill">حساب المواطن</span></header>
+<main>
+<section class="card login">
+ <div class="intro"><span class="pill">تسجيل آمن برقم الجوال</span><h1>ابدأ مشوارك مع مِرسال</h1><p>أنشئ حسابك باستخدام رقم جوالك فقط، وأكّد ملكيته برمز SMS.</p></div>
+ <div id="signupFields">
+  <label for="name">الاسم الكامل</label><input id="name" autocomplete="name" maxlength="120" placeholder="الاسم الكامل" required>
+  <label for="phone">رقم الجوال</label><input id="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+970599123456 أو 0599123456" required>
+  <small class="muted">لا نطلب بريداً إلكترونياً. أدخل رقمك بصيغته المحلية أو الدولية.</small>
+  <label for="password">كلمة المرور</label><input id="password" type="password" autocomplete="new-password" minlength="8" maxlength="72" placeholder="8 أحرف على الأقل" required>
+  <label for="passwordConfirm">تأكيد كلمة المرور</label><input id="passwordConfirm" type="password" autocomplete="new-password" minlength="8" maxlength="72" placeholder="أعد كتابة كلمة المرور" required>
+  <button id="signupBtn" onclick="signup()">إنشاء حساب وإرسال رمز التحقق</button>
+ </div>
+ <div id="otpBox" class="hidden">
+  <p>أرسلنا رمز تحقق إلى <strong id="sentPhone"></strong>.</p>
+  <label for="otp">رمز SMS</label><input id="otp" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="أدخل رمز التحقق">
+  <button id="verifyBtn" onclick="verify()">تأكيد رقم الجوال</button>
+  <button class="secondary" id="resendBtn" onclick="resend()">إعادة إرسال الرمز</button>
+ </div>
+ <div id="notice" class="notice hidden" role="status" aria-live="polite"></div>
+ <p class="muted">لن تُنشأ بيانات تجريبية أو أرصدة افتراضية. الحساب والبيانات تظهر بعد إتمام التسجيل والتحقق.</p>
+ <div class="toolbar"><a href="../index.html">العودة للرئيسية</a><a href="../citizen/">لدي حساب بالفعل</a></div>
+</section>
+</main>
+<footer>مِرسال للنقليات والخدمات اللوجستية</footer>
+<script>
+const $=id=>document.getElementById(id);
+let verifiedPhone="";
+function note(t,e=false){$("notice").textContent=t;$("notice").classList.remove("hidden");$("notice").classList.toggle("error",e)}
+function normalizedInput(){const phone=Mersal.normalizePhone($("phone").value);$("phone").value=phone;return phone}
+async function signup(){
+ const full_name=$("name").value.trim(),password=$("password").value,confirmPassword=$("passwordConfirm").value;
+ if(!full_name){note("أدخل اسمك الكامل.",true);return}
+ if(password.length<8){note("يجب أن تتكون كلمة المرور من 8 أحرف على الأقل.",true);return}
+ if(password!==confirmPassword){note("كلمتا المرور غير متطابقتين.",true);return}
+ try{
+  const phone=normalizedInput();
+  $("signupBtn").disabled=true;
+  const {data,error}=await Mersal.db.auth.signUp({phone,password,options:{data:{full_name}}});
+  if(error)throw error;
+  verifiedPhone=phone;
+  $("sentPhone").textContent=phone;
+  $("signupFields").classList.add("hidden");
+  $("otpBox").classList.remove("hidden");
+  if(data.session){note("تم إنشاء الحساب والتحقق منه. يمكنك الآن تسجيل الدخول.");$("otpBox").classList.add("hidden")}
+  else note("تم إرسال رمز SMS. أدخله لإكمال التسجيل.");
+ }catch(e){note(e.message||"تعذر إنشاء الحساب. تحقق من رقم الجوال وحاول مجدداً.",true)}
+ finally{$("signupBtn").disabled=false}
+}
+async function verify(){
+ try{
+  const phone=verifiedPhone||normalizedInput(),token=$("otp").value.trim();
+  if(!/^\d{6,10}$/.test(token))throw new Error("أدخل رمز التحقق الذي وصلك برسالة SMS.");
+  $("verifyBtn").disabled=true;
+  const {error}=await Mersal.db.auth.verifyOtp({phone,token,type:"sms"});
+  if(error)throw error;
+  note("تم التحقق من رقم الجوال بنجاح. أصبح حسابك جاهزاً لتسجيل الدخول.");
+  $("otpBox").classList.add("hidden");
+ }catch(e){note(e.message,true)}
+ finally{$("verifyBtn").disabled=false}
+}
+async function resend(){
+ try{
+  const phone=verifiedPhone||normalizedInput();
+  $("resendBtn").disabled=true;
+  const {error}=await Mersal.db.auth.resend({type:"sms",phone});
+  if(error)throw error;
+  note("تم طلب رمز جديد. افحص رسائل SMS.");
+ }catch(e){note(e.message,true)}
+ finally{$("resendBtn").disabled=false}
+}
+</script>
+</body></html>
