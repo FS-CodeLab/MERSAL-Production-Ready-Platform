@@ -33,6 +33,11 @@ export async function DashboardContent({ kind }: { kind: "customer" | "portal" |
   }
 
   const orders = data.orders || [];
+  const activeStatuses = new Set(["placed","accepted","preparing","ready_for_pickup","assigned","picked_up","on_the_way"]);
+  const activeOrders = orders.filter(order => activeStatuses.has(order.status));
+  const completedOrders = orders.filter(order => ["delivered","completed"].includes(order.status));
+  const pendingOrders = orders.filter(order => ["placed","pending_payment"].includes(order.status));
+  const latestActiveOrder = activeOrders[0];
   const isAdmin = kind === "admin" && (data.roles || []).includes("admin");
   const isEmployee = kind === "admin" && (data.roles || []).includes("employee") && !isAdmin;
   const grants = new Set(data.employee_permissions || []);
@@ -71,6 +76,7 @@ export async function DashboardContent({ kind }: { kind: "customer" | "portal" |
       {isAdmin ? <>
         <Metric label="إجمالي الحسابات" value={String(data.stats?.users ?? "—")} icon={<Wallet />} />
         <Metric label="إجمالي الطلبات" value={String(data.stats?.orders ?? "—")} icon={<PackageCheck />} />
+        <Metric label="الطلبات النشطة" value={String(activeOrders.length)} icon={<Clock3 />} />
         <Metric label="طلبات الانضمام المعلقة" value={String(data.applications?.length ?? "—")} icon={<ShieldCheck />} />
         <Metric label="طلبات الشحن المعلقة" value={String(data.topups?.length ?? "—")} icon={<Clock3 />} />
         <Metric label="طلبات السحب المعلقة" value={String(data.withdrawals?.length ?? "—")} icon={<Wallet />} />
@@ -80,8 +86,9 @@ export async function DashboardContent({ kind }: { kind: "customer" | "portal" |
         <Metric label="آخر تحديث" value="مباشر من النظام" icon={<Clock3 />} />
       </> : <>
         <Metric label="رصيد المحفظة" value={data.wallet ? money(data.wallet.balance, data.wallet.currency) : "غير متاحة"} icon={<Wallet />} />
-        <Metric label="الطلبات المعروضة" value={String(orders.length)} icon={<PackageCheck />} />
-        <Metric label="آخر تحديث" value="مباشر من النظام" icon={<Clock3 />} />
+        <Metric label="طلبات قيد التنفيذ" value={String(activeOrders.length)} icon={<PackageCheck />} />
+        <Metric label="طلبات مكتملة" value={String(completedOrders.length)} icon={<ShieldCheck />} />
+        <Metric label="بانتظار المتابعة" value={String(pendingOrders.length)} icon={<Clock3 />} />
       </>}
     </div>
 
@@ -107,6 +114,35 @@ export async function DashboardContent({ kind }: { kind: "customer" | "portal" |
         <DataList title="طلبات السحب" rows={(data.withdrawals || []).map(x => ({ id: x.id, title: "طلب سحب", detail: new Date(x.created_at).toLocaleDateString("ar-PS"), amount: money(x.amount) }))} />
       </div>
     </>}
+
+    {kind === "customer" && <section className="customer-next-step panel-card">
+      <div className="customer-next-copy">
+        <span className="eyebrow">تجربة مِرسال</span>
+        <h3>{latestActiveOrder ? "طلبك يتقدم خطوة بخطوة" : "جاهز لطلبك القادم؟"}</h3>
+        <p>{latestActiveOrder ? "تابع آخر طلب نشط لديك من لوحة الطلبات، وستجد تفاصيل الحالة والتواصل في صفحة طلباتي." : "اكتشف المتاجر والخدمات المتاحة وابدأ طلبك من مكان واحد."}</p>
+        <div className="customer-next-actions">
+          <Link className="btn btn-primary" href={latestActiveOrder ? "/customer/orders" : "/customer/discover"}>{latestActiveOrder ? "متابعة طلباتي" : "اكتشف المتاجر وابدأ الطلب"}</Link>
+          <Link className="btn btn-secondary" href="/customer/wallet">عرض المحفظة</Link>
+        </div>
+      </div>
+      {latestActiveOrder ? <div className="customer-active-order">
+        <span className="customer-order-kicker">آخر طلب نشط</span>
+        <strong>#{(latestActiveOrder.id || "").slice(0,8).toUpperCase()}</strong>
+        <span className="state-pill">{statusLabels[latestActiveOrder.status] || latestActiveOrder.status}</span>
+        <b>{money(latestActiveOrder.total)}</b>
+        <small>{new Date(latestActiveOrder.created_at).toLocaleString("ar-PS")}</small>
+      </div> : <div className="customer-next-emblem" aria-hidden="true">مِرسال</div>}
+    </section>}
+
+    {isAdmin && <section className="admin-operations-overview">
+      <div className="section-heading"><div><h3>مؤشرات حركة الطلبات</h3><p>ملخص مشتق من الطلبات التي أعادتها خدمة لوحة التحكم لهذا الحساب.</p></div></div>
+      <div className="admin-status-grid">
+        <div className="admin-status-card"><span>بانتظار الإجراء</span><strong>{pendingOrders.length}</strong></div>
+        <div className="admin-status-card"><span>قيد التنفيذ</span><strong>{activeOrders.length}</strong></div>
+        <div className="admin-status-card"><span>مكتملة</span><strong>{completedOrders.length}</strong></div>
+        <div className="admin-status-card"><span>ملغاة أو مرفوضة</span><strong>{orders.filter(order=>["cancelled","rejected"].includes(order.status)).length}</strong></div>
+      </div>
+    </section>}
 
     <div className="section-heading"><div><h3>أحدث الطلبات</h3><p>آخر الطلبات التي يسمح حسابك بالاطلاع عليها.</p></div><Link href={kind === "admin" ? "/admin/orders" : kind === "portal" ? "/portal/orders" : "/customer/orders"}>عرض الكل</Link></div>
     <div className="table-wrap"><table><thead><tr><th>رقم الطلب</th><th>الحالة</th><th>الإجمالي</th><th>التاريخ</th></tr></thead><tbody>{orders.length ? orders.slice(0, 8).map(o => <tr key={o.id}><td className="mono">{o.id.slice(0, 8).toUpperCase()}</td><td><span className="state-pill">{statusLabels[o.status] || o.status}</span></td><td>{money(o.total)}</td><td>{new Date(o.created_at).toLocaleDateString("ar-PS")}</td></tr>) : <tr><td colSpan={4} className="empty-cell">لا توجد طلبات لعرضها حاليًا.</td></tr>}</tbody></table></div>
