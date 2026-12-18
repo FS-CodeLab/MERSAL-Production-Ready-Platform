@@ -8,7 +8,17 @@ type ActionResult={data?:unknown;error?:string};
 async function runAction(payload:Record<string,unknown>):Promise<ActionResult>{
  const supabase=createSupabaseBrowserClient();
  const {data,error}=await supabase.functions.invoke("mersal-api",{body:payload});
- if(error)throw new Error(error.message);
+ if(error){
+  let serverMessage="";
+  try{
+   const context=(error as unknown as {context?:Response}).context;
+   if(context&&typeof context.clone==="function"){
+    const body=await context.clone().json().catch(()=>null);
+    serverMessage=String(body?.error||body?.message||"");
+   }
+  }catch{}
+  throw new Error(serverMessage||error.message||"تعذر الاتصال بخدمات مِرسال.");
+ }
  if(data?.error)throw new Error(String(data.error));
  return data as ActionResult;
 }
