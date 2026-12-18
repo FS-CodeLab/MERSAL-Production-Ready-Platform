@@ -53,16 +53,17 @@ jobs:
       - name: Package source release
         if: success()
         run: |
-          zip -r mersal-release-candidate.zip . \
+          zip -r /tmp/mersal-release-candidate.zip . \
             -x ".git/*" "node_modules/*" ".next/*" ".netlify/*" \
                ".env" ".env.*" "**/.env" "**/.env.*" \
-               "coverage/*" "playwright-report/*" "test-results/*"
+               "coverage/*" "playwright-report/*" "test-results/*" \
+               "mersal-release-candidate.zip"
 
       - name: Upload release artifact
         if: success()
         uses: actions/upload-artifact@v4
         with:
           name: mersal-release-candidate
-          path: mersal-release-candidate.zip
+          path: /tmp/mersal-release-candidate.zip
           if-no-files-found: error
           retention-days: 14
