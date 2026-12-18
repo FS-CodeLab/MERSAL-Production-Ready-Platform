@@ -46,7 +46,7 @@ export async function DashboardContent({ kind }: { kind: "customer" | "portal" |
     ...(grants.has("support.manage")?[["الدعم","/admin/support"] as [string,string]]:[]),
     ...(grants.has("settings.manage")?[["الإعدادات التشغيلية","/admin/settings"] as [string,string]]:[])
   ];
-  const quickLinks: Array<[string, string]> = isEmployee ? employeeLinks : kind === "customer"
+  const quickLinks = (isEmployee ? employeeLinks : kind === "customer"
     ? [["اكتشف المتاجر", "/customer/discover"], ["طلباتي", "/customer/orders"], ["محفظتي", "/customer/wallet"]]
     : kind === "portal"
       ? [["إدارة الطلبات", "/portal/orders"], ["المنتجات", "/portal/products"], ["المحفظة والمستحقات", "/portal/wallet"]]
@@ -56,7 +56,7 @@ export async function DashboardContent({ kind }: { kind: "customer" | "portal" |
           ["مزودو الدفع", "/admin/payments"], ["الكوبونات", "/admin/coupons"],
           ["الدعم", "/admin/support"], ["الصلاحيات والتدقيق", "/admin/security"],
           ["إعدادات المنصة", "/admin/settings"]
-        ];
+        ]) as Array<[string, string]>;
 
   return <div className="dashboard-stack">
     <div className="welcome-panel">
