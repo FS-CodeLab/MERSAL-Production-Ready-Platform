@@ -63,6 +63,7 @@ Deno.serve(async req => {
     const body = await req.json();
     const employeePermissionByAction:Record<string,string>={
       "admin.assign_captain":"orders.assign",
+      "admin.update_operational_settings":"settings.manage",
       "admin.review_application":"applications.review",
       "admin.review_topup":"finance.approve",
       "admin.review_withdrawal":"finance.approve",
@@ -78,7 +79,6 @@ Deno.serve(async req => {
       "admin.set_delivery_zone_status":"settings.manage",
       "admin.set_business_operations":"settings.manage",
       "admin.set_zone_operations":"settings.manage",
-      "admin.update_operational_settings":"settings.manage",
       "admin.upsert_delivery_price":"settings.manage",
       "admin.set_delivery_price_status":"settings.manage",
       "admin.list_payment_providers":"payments.manage",
@@ -127,6 +127,37 @@ Deno.serve(async req => {
 
         const primaryRole = ["admin", "employee", "captain", "business", "citizen"]
           .find(role => roleNames.includes(role)) || "citizen";
+        if (primaryRole === "employee") {
+          const can = (...keys:string[]) => keys.some(key => employeePermissions.has(key));
+          const wantsOrders = can("orders.read","orders.assign","orders.manage");
+          const wantsFinance = can("finance.read","finance.approve");
+          const wantsApplications = can("applications.review","captains.review","businesses.review","businesses.manage");
+          const wantsUsers = can("users.manage");
+          const wantsSettings = can("settings.manage");
+          const [ordersResult,topupsResult,withdrawalsResult,appsResult,usersResult,zonesResult,pricesResult,settingsResult,businessesResult] = await Promise.all([
+            wantsOrders ? admin.from("orders").select("id,order_number,status,total,created_at,delivery_address").order("created_at",{ascending:false}).limit(30) : Promise.resolve({data:[],error:null}),
+            wantsFinance ? admin.from("topup_requests").select("id,user_id,amount,status,created_at").eq("status","pending").order("created_at").limit(50) : Promise.resolve({data:[],error:null}),
+            wantsFinance ? admin.from("withdrawal_requests").select("id,user_id,amount,status,created_at").eq("status","pending").order("created_at").limit(50) : Promise.resolve({data:[],error:null}),
+            wantsApplications ? admin.from("professional_applications").select("id,user_id,application_type,full_name,phone,business_name,status,created_at").eq("status","pending").order("created_at").limit(50) : Promise.resolve({data:[],error:null}),
+            wantsUsers ? admin.from("profiles").select("id,full_name,phone,email,created_at,account_status").order("created_at",{ascending:false}).limit(250) : Promise.resolve({data:[],error:null}),
+            wantsSettings ? admin.from("delivery_zones").select("id,name,active,parent_id,zone_level,accepting_orders,service_paused,pause_reason").order("name") : Promise.resolve({data:[],error:null}),
+            wantsSettings ? admin.from("delivery_prices").select("id,from_zone,to_zone,price,minimum_fee,active").order("from_zone") : Promise.resolve({data:[],error:null}),
+            wantsSettings ? admin.from("platform_settings").select("setting_key,setting_value,description,updated_at").order("setting_key") : Promise.resolve({data:[],error:null}),
+            can("businesses.manage","businesses.review","captains.review") ? admin.from("business_profiles").select("user_id,business_name,business_type,city,zone_id,accepting_orders,service_paused,pause_reason").order("business_name") : Promise.resolve({data:[],error:null})
+          ]);
+          for (const result of [ordersResult,topupsResult,withdrawalsResult,appsResult,usersResult,zonesResult,pricesResult,settingsResult,businessesResult]) if (result.error) fail(result.error);
+          const operationalSettings:Record<string,unknown> = {};
+          for (const setting of settingsResult.data || []) operationalSettings[setting.setting_key] = setting.setting_value;
+          data = {
+            profile, roles:roleNames, employee_permissions:[...employeePermissions],
+            orders:ordersResult.data||[], topups:topupsResult.data||[], withdrawals:withdrawalsResult.data||[],
+            applications:appsResult.data||[], users:usersResult.data||[], zones:zonesResult.data||[],
+            delivery_prices:pricesResult.data||[], operational_settings:operationalSettings,
+            businesses:businessesResult.data||[],
+            stats:{users:wantsUsers?(usersResult.data||[]).length:0,orders:wantsOrders?(ordersResult.data||[]).length:0}
+          };
+          break;
+        }
         let wallet: any = null;
         let transactions: any[] = [];
         let products: any[] = [];
