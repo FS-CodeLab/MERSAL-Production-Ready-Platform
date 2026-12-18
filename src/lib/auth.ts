@@ -5,7 +5,7 @@ export type { AppRole } from "@/lib/roles";
 export { portalForRoles } from "@/lib/roles";
 
 export type SessionProfile = { id: string; full_name: string; phone: string | null; email: string | null };
-export type SessionContext = { userId: string; profile: SessionProfile | null; roles: AppRole[] };
+export type SessionContext = { userId: string; profile: SessionProfile | null; roles: AppRole[]; employeePermissions: string[] };
 
 export async function getSessionContext(): Promise<SessionContext | null> {
   const supabase = await createSupabaseServerClient();
@@ -17,10 +17,19 @@ export async function getSessionContext(): Promise<SessionContext | null> {
     supabase.from("user_roles").select("role").eq("user_id", user.id)
   ]);
   if (roleError) throw new Error("تعذر التحقق من صلاحيات الحساب. راجع سياسات RLS في Supabase.");
+  const roles = (roleRows || []).map((r: { role: AppRole }) => r.role);
+  let employeePermissions: string[] = [];
+  if (roles.includes("employee") && !roles.includes("admin")) {
+    const { data: grants, error: grantsError } = await supabase.from("employee_permission_grants")
+      .select("permission_key").eq("user_id", user.id).eq("active", true);
+    if (grantsError) throw new Error("تعذر تحميل صلاحيات الموظف.");
+    employeePermissions = (grants || []).map((grant: { permission_key: string }) => grant.permission_key);
+  }
   return {
     userId: user.id,
     profile: profile as SessionProfile | null,
-    roles: (roleRows || []).map((r: { role: AppRole }) => r.role)
+    roles,
+    employeePermissions
   };
 }
 
