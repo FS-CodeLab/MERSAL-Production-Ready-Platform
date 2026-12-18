@@ -11,7 +11,7 @@ const common = [
 ];
 const customer = [...common,{href:"discover",label:"اكتشف المتاجر",icon:Store},{href:"addresses",label:"عناويني",icon:Truck},{href:"notifications",label:"الإشعارات",icon:Bell},{href:"support",label:"الدعم والمساعدة",icon:Headset},{href:"profile",label:"ملفي الشخصي",icon:UserCircle}];
 const operator = [...common,{href:"products",label:"المنتجات والمخزون",icon:Package},{href:"business",label:"لوحة المنشأة",icon:Store},{href:"captain",label:"مهام التوصيل",icon:Truck},{href:"documents",label:"الوثائق والتوثيق",icon:FileText}];
-const admin = [...common,{href:"users",label:"المستخدمون",icon:Users},{href:"businesses",label:"المنشآت والكباتن",icon:Store},{href:"jobs",label:"طلبات التوظيف",icon:Users},{href:"documents",label:"مراجعة الوثائق",icon:FileText},{href:"accounting",label:"المحاسبة",icon:ReceiptText},{href:"payments",label:"مزودو الدفع",icon:CreditCard},{href:"coupons",label:"الكوبونات",icon:Tags},{href:"support",label:"الدعم",icon:Headset},{href:"security",label:"الصلاحيات والتدقيق",icon:ShieldCheck},{href:"settings",label:"الإعدادات",icon:Settings}];
+const admin = [...common,{href:"users",label:"المستخدمون",icon:Users},{href:"businesses",label:"المنشآت والكباتن",icon:Store},{href:"documents",label:"مراجعة الوثائق",icon:FileText},{href:"accounting",label:"المحاسبة",icon:ReceiptText},{href:"payments",label:"مزودو الدفع",icon:CreditCard},{href:"coupons",label:"الكوبونات",icon:Tags},{href:"support",label:"الدعم",icon:Headset},{href:"security",label:"الصلاحيات والتدقيق",icon:ShieldCheck},{href:"settings",label:"الإعدادات",icon:Settings}];
 
 export function PortalShell({kind,session,children}:{kind:"customer"|"portal"|"admin";session:SessionContext;children:ReactNode}) {
  const employee = session.roles.includes("employee") && !session.roles.includes("admin");
@@ -54,9 +54,9 @@ export function PortalShell({kind,session,children}:{kind:"customer"|"portal"|"a
       ? [{label:"المهام المصرح بها",items:employeeNav}]
       : [
         {label:"نظرة عامة",items:[admin[0],admin[1],admin[2]]},
-        {label:"إدارة المستخدمين والتشغيل",items:[admin[3],admin[4],admin[5],admin[6]]},
-        {label:"المالية والمدفوعات",items:[admin[7],admin[8]]},
-        {label:"المنصة والرقابة",items:[admin[9],admin[10],admin[11],admin[12]]}
+        {label:"إدارة المستخدمين والتشغيل",items:[admin[3],admin[4],admin[5]]},
+        {label:"المالية والمدفوعات",items:[admin[6],admin[7]]},
+        {label:"المنصة والرقابة",items:[admin[8],admin[9],admin[10],admin[11]]}
        ];
  const title=kind==="customer"?"بوابة العملاء":kind==="portal"?(session.roles.includes("business")&&!session.roles.includes("captain")?"بوابة المنشآت":session.roles.includes("captain")&&!session.roles.includes("business")?"بوابة الكابتن":"بوابة التشغيل"):"الإدارة المركزية";
  const roleLabels:Record<AppRole,string>={citizen:"عميل",captain:"كابتن",business:"منشأة",employee:"موظف",admin:"مدير النظام"};
