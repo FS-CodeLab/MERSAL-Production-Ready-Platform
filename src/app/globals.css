@@ -350,3 +350,20 @@ button:not(:disabled):active,.quick-card:active{animation:mersal-tap 180ms ease}
  .customer-next-actions .btn{flex:1;justify-content:center}
 }
 @media(max-width:420px){.admin-status-grid{gap:8px}.admin-status-card{padding:12px}.admin-status-card strong{font-size:20px}}
+
+/* MERSAL V2 signup guidance and universal button feedback */
+.application-section-title{grid-column:1/-1;margin:12px 0 2px;padding:11px 14px;border-right:3px solid var(--gold);border-radius:10px;background:linear-gradient(90deg,rgba(214,183,121,.08),rgba(214,183,121,.02));color:var(--navy);font-size:14px;font-weight:900}
+.application-terms{display:flex!important;grid-template-columns:auto 1fr;align-items:flex-start;gap:10px;margin:14px 0;padding:13px 14px;border:1px solid rgba(214,183,121,.42);border-radius:12px;background:#fffdf8;color:var(--ink);font-size:12px;line-height:1.8}
+.application-terms input{width:18px;height:18px;flex:0 0 18px;margin:2px 0 0;accent-color:#9E8047}
+.application-otp-step{display:grid;gap:10px;padding:16px;border:1px solid rgba(214,183,121,.55);border-radius:14px;background:#fffdf8}
+.application-otp-step p{margin:0;color:var(--muted);font-size:13px}
+.registration-steps{margin:18px 0 8px;padding:16px 18px;border:1px solid rgba(214,183,121,.4);border-radius:14px;background:linear-gradient(145deg,#fff,#fbf8f0)}
+.registration-steps>b{display:block;color:var(--navy);font-size:14px}
+.registration-steps ol{margin:10px 0;padding-right:20px;color:#596579;font-size:12px;line-height:2}
+.registration-steps small{color:#8b7040;font-weight:800}
+button:not(:disabled){transition:transform .2s ease,box-shadow .2s ease,filter .2s ease,border-color .2s ease}
+button:not(:disabled):hover{filter:brightness(1.035)}
+button:not(:disabled):active{transform:scale(.975)}
+a[href]{transition:color .2s ease,opacity .2s ease}
+a[href]:hover{opacity:.88}
+@media(prefers-reduced-motion:reduce){button:not(:disabled),a[href]{transition:none!important}}
