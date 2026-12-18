@@ -12,6 +12,8 @@
     tools.id="mersalMarketTools";
     tools.innerHTML='<div class="market-tools"><input id="marketSearch" placeholder="ابحث عن مطعم أو منتج أو تصنيف..." aria-label="بحث"><select id="marketBusiness"><option value="">كل المتاجر والمطاعم</option></select><button id="marketCartButton" type="button" class="secondary">السلة <span id="marketCartCount">0</span></button></div><div id="marketCartPanel" class="market-cart hidden"><div class="section-title"><h3>سلة مشترياتك</h3><button id="marketCloseCart" class="secondary" type="button">إغلاق</button></div><div id="marketCartItems"></div><div class="market-checkout"><label>منطقة التسليم</label><select id="marketZone"><option value="">اختر المنطقة</option></select><label>عنوان التوصيل بالتفصيل</label><input id="marketAddress" maxlength="300" placeholder="الشارع، الحي، أقرب معلم"><label>ملاحظات الطلب</label><textarea id="marketNotes" maxlength="500" placeholder="ملاحظات للمطعم أو الكابتن (اختياري)"></textarea><div id="marketTotal" class="market-total"></div><button id="marketCheckout" type="button">تأكيد الطلب وإرساله</button><p class="muted">الدفع النقدي عند الاستلام فقط عندما يكون مفعّلاً من الإدارة. يتم احتساب الأسعار والمخزون والتحقق منها داخل الخادم.</p><div id="marketMessage" class="notice hidden"></div></div></div>';
     const list=$("catalogList"); root.insertBefore(tools,list);
+    const detail=document.createElement("div");detail.id="marketProductDetail";detail.className="market-cart hidden";detail.innerHTML='<div class="section-title"><h3 id="marketDetailName">تفاصيل المنتج</h3><button id="marketDetailClose" class="secondary" type="button">إغلاق</button></div><div id="marketDetailBody"></div>';root.insertBefore(detail,list);
+    $("marketDetailClose").onclick=()=>detail.classList.add("hidden");
     const style=document.createElement("style");
     style.textContent='.market-tools{display:grid;grid-template-columns:2fr 1fr auto;gap:10px;align-items:center;margin:15px 0}.market-tools input,.market-tools select{margin:0}.market-cart{background:#fff;border:1px solid var(--line);border-radius:20px;padding:18px;margin:15px 0;box-shadow:var(--shadow)}.market-cart-row{display:grid;grid-template-columns:1fr auto auto;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}.market-cart-row button{width:auto;margin:0;padding:8px 12px}.market-checkout{margin-top:18px}.market-total{font-weight:900;font-size:20px;margin:15px 0;color:var(--brand)}.market-product{display:flex;flex-direction:column;gap:8px}.market-product button{margin-top:auto}.market-product .product-price{font-weight:900;color:var(--brand);font-size:19px}.market-product .product-meta{font-size:12px;color:var(--muted)}@media(max-width:650px){.market-tools{grid-template-columns:1fr 1fr}.market-tools input{grid-column:1/-1}.market-tools button{grid-column:1/-1}.market-cart-row{grid-template-columns:1fr auto}.market-cart-row .line-total{grid-column:1/-1}}';
     document.head.appendChild(style);
@@ -28,6 +30,8 @@
       renderCart();renderProducts();
     });
     list.addEventListener("click",e=>{
+      const detailButton=e.target.closest("[data-view-product]");
+      if(detailButton){showProduct(detailButton.dataset.viewProduct);return}
       const b=e.target.closest("[data-add-product]"); if(!b)return;
       const p=(snapshot?.products||[]).find(x=>x.id===b.dataset.addProduct);if(!p)return;
       const old=cart.get(p.id);if(old)old.quantity=Math.min(50,old.quantity+1);else cart.set(p.id,{product:p,quantity:1});
@@ -38,7 +42,25 @@
     if(!snapshot||!$("catalogList"))return;
     const term=($("marketSearch")?.value||"").trim().toLowerCase(), biz=$("marketBusiness")?.value||"";
     const rows=(snapshot.products||[]).filter(p=>(!biz||p.business_id===biz)&&(!term||[p.name,p.description,p.category,p.business_profiles?.business_name].join(" ").toLowerCase().includes(term)));
-    $("catalogList").innerHTML=rows.length?rows.map(p=>'<article class="card market-product"><span class="pill">'+esc(p.category||"منتج")+'</span><h3>'+esc(p.name)+'</h3><p>'+esc(p.description||"")+'</p><div class="product-meta">'+esc(p.business_profiles?.business_name||"متجر مِرسال")+'</div><div class="product-price">'+money(p.customer_price??p.price)+'</div><div class="product-meta">'+(p.track_inventory?'المخزون المتاح: '+esc(p.stock_quantity??0):'متاح للطلب')+'</div><button type="button" data-add-product="'+esc(p.id)+'" '+(p.track_inventory&&Number(p.stock_quantity)<=0?'disabled':'')+'>أضف إلى السلة</button></article>').join(""):'<div class="empty">لا توجد نتائج مطابقة أو لا توجد منتجات متاحة حالياً.</div>';
+    $("catalogList").innerHTML=rows.length?rows.map(p=>'<article class="card market-product"><span class="pill">'+esc(p.category||"منتج")+'</span><h3>'+esc(p.name)+'</h3><p>'+esc(p.description||"")+'</p><div class="product-meta">'+esc(p.business_profiles?.business_name||"متجر مِرسال")+'</div><div class="product-price">'+money(p.customer_price??p.price)+'</div><div class="product-meta">'+(p.track_inventory?'المخزون المتاح: '+esc(p.stock_quantity??0):'متاح للطلب')+'</div><div class="toolbar"><button type="button" class="secondary" data-view-product="'+esc(p.id)+'">تفاصيل المنتج</button><button type="button" data-add-product="'+esc(p.id)+'" '+(p.track_inventory&&Number(p.stock_quantity)<=0?'disabled':'')+'>أضف إلى السلة</button></div></article>').join(""):'<div class="empty">لا توجد نتائج مطابقة أو لا توجد منتجات متاحة حالياً.</div>';
+  }
+  function showProduct(id){
+    const p=(snapshot?.products||[]).find(x=>x.id===id);if(!p)return;
+    $("marketDetailName").textContent=p.name;
+    $("marketDetailBody").innerHTML='<p>'+esc(p.description||"لا يوجد وصف إضافي لهذا المنتج.")+'</p><p><strong>التصنيف:</strong> '+esc(p.category||"غير مصنف")+'</p><p><strong>المنشأة:</strong> '+esc(p.business_profiles?.business_name||"")+'</p><p><strong>السعر:</strong> '+money(p.customer_price??p.price)+'</p><p><strong>التوفر:</strong> '+(p.track_inventory?'المخزون: '+esc(p.stock_quantity??0):'متاح للطلب')+'</p><button type="button" data-detail-add="'+esc(p.id)+'" '+(p.track_inventory&&Number(p.stock_quantity)<=0?'disabled':'')+'>أضف إلى السلة</button>';
+    $("marketProductDetail").classList.remove("hidden");
+    $("marketDetailBody").onclick=e=>{const b=e.target.closest("[data-detail-add]");if(!b)return;const product=(snapshot?.products||[]).find(x=>x.id===b.dataset.detailAdd);if(!product)return;const old=cart.get(product.id);if(old)old.quantity=Math.min(50,old.quantity+1);else cart.set(product.id,{product,quantity:1});renderCart();$("marketProductDetail").classList.add("hidden");$("marketCartPanel").classList.remove("hidden")};
+  }
+  function renderOrders(){
+    const host=$("ordersList");if(!host||!snapshot)return;
+    const stages=["pending","accepted","preparing","ready","assigned","picked_up","on_the_way","delivered"];
+    const names=["استلام الطلب","قبول المنشأة","التجهيز","جاهز","إسناد الكابتن","الاستلام","في الطريق","التسليم"];
+    host.innerHTML=(snapshot.orders||[]).length?(snapshot.orders||[]).map(o=>{
+      const current=stages.indexOf(o.status),failed=["rejected","cancelled"].includes(o.status);
+      const steps=failed?'<span class="pill">'+(o.status==="rejected"?"تم رفض الطلب":"تم إلغاء الطلب")+'</span>': '<div class="order-progress">'+names.map((n,i)=>'<span class="'+(i<=current?"done":"")+'">'+n+'</span>').join("")+'</div>';
+      const items=(o.order_items||[]).map(x=>esc(x.product_name_snapshot)+" × "+esc(x.quantity)).join("، ");
+      return '<article class="item"><strong>طلب '+esc(o.order_number||o.id.slice(0,8))+'</strong><small>'+new Date(o.created_at).toLocaleString("ar")+' · '+esc(o.status)+'</small>'+steps+'<p>'+items+'</p><p>الإجمالي: '+money(o.total)+' · التوصيل: '+money(o.delivery_fee)+'</p><p>'+esc(o.delivery_address||"")+'</p></article>';
+    }).join(""):'<div class="empty">لا توجد طلبات مسجلة حتى الآن.</div>';
   }
   function renderCart(){
     const entries=[...cart.values()], count=entries.reduce((s,x)=>s+x.quantity,0);
@@ -77,7 +99,7 @@
     finally{$("marketCheckout").disabled=false}
   }
   async function enrich(){
-    try{snapshot=await Mersal.api("dashboard");fillOptions();renderProducts();renderCart()}
+    try{snapshot=await Mersal.api("dashboard");fillOptions();renderProducts();renderCart();renderOrders()}
     catch(e){console.warn("Mersal marketplace unavailable",e)}
   }
   function start(){
