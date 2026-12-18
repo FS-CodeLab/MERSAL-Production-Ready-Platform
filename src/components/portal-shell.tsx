@@ -14,7 +14,21 @@ const operator = [...common,{href:"products",label:"المنتجات والمخ�
 const admin = [...common,{href:"users",label:"المستخدمون",icon:Users},{href:"businesses",label:"المنشآت والكباتن",icon:Store},{href:"jobs",label:"طلبات التوظيف",icon:Users},{href:"documents",label:"مراجعة الوثائق",icon:FileText},{href:"accounting",label:"المحاسبة",icon:ReceiptText},{href:"payments",label:"مزودو الدفع",icon:CreditCard},{href:"coupons",label:"الكوبونات",icon:Tags},{href:"support",label:"الدعم",icon:Headset},{href:"security",label:"الصلاحيات والتدقيق",icon:ShieldCheck},{href:"settings",label:"الإعدادات",icon:Settings}];
 
 export function PortalShell({kind,session,children}:{kind:"customer"|"portal"|"admin";session:SessionContext;children:ReactNode}) {
- const nav=kind==="customer"?customer:kind==="portal"?operator.filter(item=>item.href===" "||item.href===""||item.href==="orders"||item.href==="wallet"||(session.roles.includes("captain")&&["captain","documents"].includes(item.href))||(session.roles.includes("business")&&["business","products","documents"].includes(item.href))):admin;
+ const employee = session.roles.includes("employee") && !session.roles.includes("admin");
+ const grants = new Set(session.employeePermissions);
+ const employeeNav = [
+  {href:"",label:"الرئيسية",icon:LayoutDashboard},
+  ...(grants.has("orders.read")||grants.has("orders.assign")||grants.has("orders.manage")?[{href:"orders",label:"الطلبات",icon:ShoppingBag}]:[]),
+  ...(grants.has("finance.read")||grants.has("finance.approve")?[{href:"accounting",label:"المحاسبة",icon:ReceiptText},{href:"payments",label:"المدفوعات",icon:CreditCard}]:[]),
+  ...(grants.has("users.manage")?[{href:"users",label:"المستخدمون",icon:Users}]:[]),
+  ...(grants.has("businesses.manage")||grants.has("applications.review")||grants.has("captains.review")||grants.has("businesses.review")?[{href:"businesses",label:"المنشآت والكباتن",icon:Store}]:[]),
+  ...(grants.has("jobs.review")?[{href:"jobs",label:"طلبات التوظيف",icon:Users}]:[]),
+  ...(grants.has("documents.review")?[{href:"documents",label:"مراجعة الوثائق",icon:FileText}]:[]),
+  ...(grants.has("coupons.manage")?[{href:"coupons",label:"الكوبونات",icon:Tags}]:[]),
+  ...(grants.has("support.manage")?[{href:"support",label:"الدعم",icon:Headset}]:[]),
+  ...(grants.has("settings.manage")?[{href:"settings",label:"الإعدادات التشغيلية",icon:Settings}]:[])
+ ];
+ const nav=kind==="customer"?customer:kind==="portal"?operator.filter(item=>item.href===" "||item.href===""||item.href==="orders"||item.href==="wallet"||(session.roles.includes("captain")&&["captain","documents"].includes(item.href))||(session.roles.includes("business")&&["business","products","documents"].includes(item.href))):employee?employeeNav:admin;
  const title=kind==="customer"?"بوابة العملاء":kind==="portal"?(session.roles.includes("business")&&!session.roles.includes("captain")?"بوابة المنشآت":session.roles.includes("captain")&&!session.roles.includes("business")?"بوابة الكابتن":"بوابة التشغيل"):"الإدارة المركزية";
  const roleLabels:Record<AppRole,string>={citizen:"عميل",captain:"كابتن",business:"منشأة",employee:"موظف",admin:"مدير النظام"};
  const base=kind==="customer"?"/customer":kind==="portal"?"/portal":"/admin";
