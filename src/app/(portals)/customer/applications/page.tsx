@@ -14,7 +14,7 @@ export default async function CustomerApplicationsPage(){
    <div className="application-status-head"><div><span className="eyebrow">{app.application_type==="captain"?"طلب كابتن توصيل":"طلب منشأة تجارية"}</span><h3>{app.business_name||app.full_name}</h3><small>{new Date(app.created_at).toLocaleString("ar-PS",{dateStyle:"medium",timeStyle:"short"})}</small></div><span className={"application-status-pill "+app.status}>{statusLabel(app.status)}</span></div>
    <div className="application-status-details"><span>المحافظة: {app.city||"—"}</span><span>المنطقة: {app.work_zone||"—"}</span><span>العنوان: {app.address||"—"}</span><span>رقم الطلب: {app.id.slice(0,8).toUpperCase()}</span></div>
    {app.review_reason&&<p className="form-error">ملاحظة الإدارة: {app.review_reason}</p>}
-   {app.status==="approved"&&<p className="form-success">تم اعتماد طلبك. يمكنك فتح بوابة التشغيل المخصصة لحسابك.</p>}
+   {app.status==="approved"&&<div className="form-success">تم اعتماد طلبك. <Link href={app.application_type==="captain"?"/portal/captain":"/portal/business"}>افتح بوابة التشغيل المخصصة لحسابك</Link>.</div>}
   </article>):<div className="panel-card"><h3>لا توجد طلبات انضمام بعد</h3><p className="muted">إذا كنت ترغب بالانضمام إلى شبكة مِرسال، أرسل طلبك ككابتن أو منشأة.</p><Link className="btn btn-primary" href="/apply">إنشاء طلب انضمام</Link></div>}
  </div>;
 }
