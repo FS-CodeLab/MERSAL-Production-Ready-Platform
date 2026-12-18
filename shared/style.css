@@ -60,3 +60,20 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:27px;border-t
 [data-theme=dark] th{background:#20352f;color:var(--brand)}
 [data-theme=dark] label{color:#c6d1d8}
 [data-theme=dark] button.secondary{background:#20352f;color:var(--brand);border-color:#3a5a4c}
+
+/* MERSAL commerce and role workflow polish */ 
+.market-tools{display:grid;grid-template-columns:2fr 1fr auto;gap:10px;align-items:center;margin:15px 0}
+.market-tools input,.market-tools select{margin:0}
+.market-cart{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:18px;margin:15px 0;box-shadow:var(--shadow)}
+.market-cart-row{display:grid;grid-template-columns:1fr auto auto;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.market-cart-row button{width:auto;margin:0;padding:8px 12px}
+.market-checkout{margin-top:18px}
+.market-total{font-weight:900;font-size:20px;margin:15px 0;color:var(--brand)}
+.market-product{display:flex;flex-direction:column;gap:8px}
+.market-product button{margin-top:auto}
+.market-product .product-price{font-weight:900;color:var(--brand);font-size:19px}
+.market-product .product-meta{font-size:12px;color:var(--muted)}
+.item .toolbar{margin-top:12px}
+.item .toolbar button{width:auto;min-width:130px}
+button:focus-visible,a:focus-visible{outline:3px solid #d8a75b;outline-offset:2px}
+@media(max-width:650px){.market-tools{grid-template-columns:1fr 1fr}.market-tools input,.market-tools button{grid-column:1/-1}.market-cart-row{grid-template-columns:1fr auto}.market-cart-row .line-total{grid-column:1/-1}}
