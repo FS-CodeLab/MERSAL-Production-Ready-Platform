@@ -1,0 +1,106 @@
+{
+  "info": {
+    "name": "MERSAL Partner API — ILS Sandbox",
+    "description": "Sandbox collection. Financial write calls should return 423 while disabled.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "https://YOUR_PROJECT_REF.supabase.co/functions/v1/mersal-partner-api/v1"
+    },
+    {
+      "key": "walletId",
+      "value": "SANDBOX_WALLET_ID"
+    }
+  ],
+  "item": [
+    {
+      "name": "Health",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/health"
+      }
+    },
+    {
+      "name": "Verify recipient",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"phone\":\"+970599000000\"}"
+        },
+        "url": "{{baseUrl}}/recipients/verify"
+      }
+    },
+    {
+      "name": "Create deposits — expected 423",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "sandbox-deposits-00000001"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"wallet_id\": \"{{walletId}}\",\n  \"amount_minor\": 1000,\n  \"currency\": \"ILS\",\n  \"description\": \"Sandbox only\"\n}"
+        },
+        "url": "{{baseUrl}}/deposits"
+      }
+    },
+    {
+      "name": "Create transfers — expected 423",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "sandbox-transfers-00000001"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"wallet_id\": \"{{walletId}}\",\n  \"amount_minor\": 1000,\n  \"currency\": \"ILS\",\n  \"description\": \"Sandbox only\",\n  \"recipient_phone\": \"+970599000000\"\n}"
+        },
+        "url": "{{baseUrl}}/transfers"
+      }
+    },
+    {
+      "name": "Create withdrawals — expected 423",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "sandbox-withdrawals-00000001"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"wallet_id\": \"{{walletId}}\",\n  \"amount_minor\": 1000,\n  \"currency\": \"ILS\",\n  \"description\": \"Sandbox only\"\n}"
+        },
+        "url": "{{baseUrl}}/withdrawals"
+      }
+    }
+  ]
+}
