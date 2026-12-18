@@ -1,2 +1,4 @@
-import { CustomerProfileWorkspace } from "@/components/customer-self-service";
-export default function Page(){return <div className="dashboard-stack"><div className="page-intro"><span className="eyebrow">حسابي</span><h2>ملفي الشخصي</h2><p>راجع بيانات التواصل الأساسية.</p></div><CustomerProfileWorkspace/></div>}
+import { callMersalApi } from "@/lib/api";
+import { CustomerAccountHub } from "@/components/customer-account-hub";
+type HubData={profile:{full_name?:string|null;phone?:string|null}|null;wallet:{balance:number;currency:string}|null;orders:Array<{id:string;status:string;total:number;created_at:string;order_number?:string|null}>;payment_methods?:Array<{id:string;name:string;account_name:string|null;account_number:string|null;instructions:string|null;logo_path?:string|null}>};
+export default async function Page(){try{const data=await callMersalApi<HubData>({action:"dashboard"});return <div className="dashboard-stack"><div className="page-intro"><span className="eyebrow">حساب المواطن • مِرسال</span><h2>حسابك في مكان واحد</h2><p>تابع محفظتك وطلباتك وخدماتك وبياناتك الشخصية.</p></div><CustomerAccountHub profile={data.profile} wallet={data.wallet} orders={data.orders||[]} paymentMethods={data.payment_methods||[]}/></div>}catch(e){return <div className="notice notice-error">{e instanceof Error?e.message:"تعذر تحميل حساب المواطن."}</div>}}
