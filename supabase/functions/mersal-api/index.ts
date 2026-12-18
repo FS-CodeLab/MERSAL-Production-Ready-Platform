@@ -701,8 +701,10 @@ Deno.serve(async req => {
         if(error)fail(error);
         const {data:profile}=await admin.from("profiles").select("full_name").eq("id",String(body.citizen_id||"")).maybeSingle();
         const message="تمت إضافة "+Number(body.amount).toFixed(2)+" "+String(body.currency||"ILS")+" إلى محفظتك كمنحة دعم من مِرسال.";
-        await createUserNotification(String(body.citizen_id||""),"إضافة رصيد إلى محفظتك",message,"wallet_grant","/customer/wallet");
-        await sendUserPush(String(body.citizen_id||""),"إضافة رصيد إلى محفظتك",message,"/customer/wallet");
+        if(!result?.duplicate){
+          await createUserNotification(String(body.citizen_id||""),"إضافة رصيد إلى محفظتك",message,"wallet_grant","/customer/wallet");
+          await sendUserPush(String(body.citizen_id||""),"إضافة رصيد إلى محفظتك",message,"/customer/wallet");
+        }
         data={...result,full_name:profile?.full_name||null};
         break;
       }
