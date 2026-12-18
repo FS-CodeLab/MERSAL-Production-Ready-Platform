@@ -16,4 +16,5 @@ async function toggleProduct(id,active){try{await Mersal.api("business.set_produ
 async function transfer(){try{const phone=$("transferPhone").value.trim(),amount=Number($("transferAmount").value);if(!phone||!Number.isFinite(amount)||amount<=0)throw new Error("أدخل رقم المستلم ومبلغاً صحيحاً");await Mersal.api("wallet.transfer",{phone,amount});msg("transferMsg","تم تنفيذ التحويل بنجاح.");await refresh()}catch(e){msg("transferMsg",e.message,true)}}
 async function withdraw(){try{const amount=Number($("withdrawAmount").value),provider=$("withdrawProvider").value,destination=$("withdrawDestination").value.trim();if(!(amount>0)||!provider||!destination)throw new Error("أكمل بيانات السحب");await Mersal.api("professional.request_withdrawal",{amount,provider,destination});msg("withdrawMsg","تم تسجيل طلب السحب وحجز المبلغ من رصيدك لحين المراجعة.");await refresh()}catch(e){msg("withdrawMsg",e.message,true)}}
 async function logout(){await Mersal.logout();location.reload()}Mersal.session().then(s=>s&&refresh());
-</script></body></html>
+</script><script src="../shared/portal-ops.js"></script>
+</body></html>

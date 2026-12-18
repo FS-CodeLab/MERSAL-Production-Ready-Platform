@@ -25,4 +25,5 @@ try{
 }
 async function transfer(){try{const phone=$("transferPhone").value.trim(),amount=Number($("transferAmount").value);if(!phone||!Number.isFinite(amount)||amount<=0)throw new Error("أدخل رقم المستلم ومبلغاً صحيحاً");await Mersal.api("wallet.transfer",{phone,amount,note:$("transferNote").value.trim()});msg("transferMsg","تم تنفيذ التحويل وتسجيله في سجل المحفظة.");await refresh()}catch(e){msg("transferMsg",e.message,true)}}
 async function logout(){await Mersal.logout();location.reload()}Mersal.session().then(s=>s&&refresh());
-</script></body></html>
+</script><script src="../shared/citizen-marketplace.js"></script>
+</body></html>
