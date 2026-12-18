@@ -605,7 +605,8 @@ Deno.serve(async req => {
         requireRole("citizen", "captain", "business");
         const rawPhone=String(body.phone||"").trim();
         if(!rawPhone)throw new Error("أدخل رقم هاتف المستلم.");
-        const digits=rawPhone.replace(/\D/g,"");
+        let digits=rawPhone.replace(/\D/g,"");
+        if(digits.startsWith("00"))digits=digits.slice(2);
         const national=digits.startsWith("970")||digits.startsWith("972")?"0"+digits.slice(3):digits;
         const local=national.startsWith("0")?national:"0"+national;
         const subscriber=local.slice(1);
@@ -667,7 +668,8 @@ Deno.serve(async req => {
         requireRole("admin");
         const rawPhone=String(body.phone||"").trim();
         if(!rawPhone)throw new Error("أدخل رقم جوال المواطن.");
-        const digits=rawPhone.replace(/\\D/g,"");
+        let digits=rawPhone.replace(/\D/g,"");
+        if(digits.startsWith("00"))digits=digits.slice(2);
         const national=digits.startsWith("970")||digits.startsWith("972")?"0"+digits.slice(3):digits;
         const local=national.startsWith("0")?national:"0"+national;
         const subscriber=local.slice(1);
