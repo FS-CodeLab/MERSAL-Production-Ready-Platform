@@ -226,3 +226,90 @@ body{background:#fff7f0}
 /* Beneficiary identity verification */
 .beneficiary-verify-button{background:linear-gradient(135deg,#1678e8,#0754b8)!important;color:#fff!important;border:1px solid #3b91f4!important;box-shadow:0 8px 22px rgba(13,96,198,.2)!important}
 .beneficiary-verify-button:hover:not(:disabled){background:linear-gradient(135deg,#278cff,#0a63d6)!important;box-shadow:0 12px 26px rgba(13,96,198,.28)!important}
+
+
+/* MERSAL V2 Ultimate Experience — Royal Navy & Champagne Gold */
+:root{
+ --navy:#101C35;--navy2:#172743;--navy-deep:#0B1426;
+ --gold:#D6B779;--gold2:#E8D3A4;--ivory:#F7F5EF;--paper:#FFFFFF;
+ --ink:#18243A;--muted:#8993A5;--line:#E7E4DA;
+ --success:#20A879;--warning:#E9A23B;--danger:#D94B59;
+ --accent:#D6B779;--accent-soft:#F4EEDF;--accent-deep:#9E8047;
+ --shadow:0 18px 48px rgba(11,20,38,.09);
+ --shadow-hover:0 22px 54px rgba(11,20,38,.15);
+ --radius-card:18px;--radius-control:12px;
+ --motion-fast:160ms;--motion-base:240ms;--motion-slow:420ms;
+}
+html,body{background:var(--ivory);color:var(--ink);scroll-behavior:smooth}
+.sidebar{background:linear-gradient(165deg,var(--navy),var(--navy-deep));border-left:1px solid rgba(214,183,121,.18)}
+.brand-mark{background:linear-gradient(145deg,var(--gold2),var(--gold));color:var(--navy-deep)}
+.side-caption,.eyebrow{color:var(--gold);letter-spacing:.2px}
+.nav-link{border:1px solid transparent;transition:background var(--motion-base) ease,color var(--motion-base) ease,border-color var(--motion-base) ease,transform var(--motion-base) ease}
+.nav-link:hover{background:rgba(214,183,121,.11);border-color:rgba(214,183,121,.2);transform:translateX(-2px)}
+.nav-link[aria-current="page"],.nav-link.active{background:rgba(214,183,121,.16);color:#fff;border-color:rgba(214,183,121,.28)}
+.topbar{background:rgba(255,255,255,.92);backdrop-filter:blur(16px);border-bottom-color:var(--line)}
+.topbar h1,.welcome-panel h2,.page-intro h2,.section-heading h3{color:var(--navy)}
+.welcome-panel{background:radial-gradient(circle at 12% 15%,rgba(214,183,121,.18),transparent 32%),linear-gradient(115deg,var(--navy-deep),var(--navy2));border:1px solid rgba(214,183,121,.2);box-shadow:var(--shadow)}
+.welcome-emblem{color:var(--gold2);border-color:rgba(214,183,121,.42)}
+.metric-card,.panel-card,.table-wrap,.quick-card{border-color:var(--line);border-radius:var(--radius-card);box-shadow:0 8px 28px rgba(11,20,38,.035);transition:transform var(--motion-base) ease,box-shadow var(--motion-base) ease,border-color var(--motion-base) ease}
+.metric-card:hover,.panel-card:hover{transform:translateY(-3px);box-shadow:var(--shadow-hover);border-color:rgba(214,183,121,.6)}
+.metric-icon{background:var(--accent-soft);color:#8B7040}
+.role-chip{background:#F4EEDF;color:#80683B;border-color:#E5D7B8}
+.btn-primary{background:linear-gradient(115deg,#E5CC92,#C7A968);color:var(--navy-deep);box-shadow:0 8px 22px rgba(158,128,71,.2)}
+.btn-primary:hover:not(:disabled){box-shadow:0 12px 28px rgba(158,128,71,.28)}
+.btn:disabled,button:disabled{cursor:not-allowed;opacity:.58;transform:none!important}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid rgba(214,183,121,.72);outline-offset:2px}
+input,select,textarea{accent-color:#9E8047}
+.auth-page{background:radial-gradient(circle at 12% 12%,rgba(214,183,121,.12),transparent 28%),linear-gradient(135deg,#F7F5EF,#fff)}
+.auth-brand-panel{background:radial-gradient(circle at 80% 18%,rgba(214,183,121,.2),transparent 32%),linear-gradient(150deg,var(--navy),var(--navy-deep))}
+.auth-orbit span{background:linear-gradient(145deg,var(--gold2),var(--gold))}
+.quick-card:hover{border-color:var(--gold);box-shadow:var(--shadow-hover)}
+.state-pill{background:#F4EEDF;color:#80683B}
+.table-wrap th{background:#F7F5EF;color:#687386}
+.mersal-sound-toggle{border-color:rgba(214,183,121,.65);background:var(--navy);color:#fff}
+.mersal-sound-toggle.enabled{background:#263B5C;border-color:var(--gold2)}
+/* Shared route entrance and interaction feedback */
+.mersal-route-enter{animation:mersal-route-in var(--motion-slow) cubic-bezier(.2,.75,.25,1) both}
+@keyframes mersal-route-in{from{opacity:0;transform:translate3d(0,10px,0)}to{opacity:1;transform:translate3d(0,0,0)}}
+@keyframes mersal-tap{0%{transform:scale(1)}45%{transform:scale(.975)}100%{transform:scale(1)}}
+button:not(:disabled):active,.quick-card:active{animation:mersal-tap 180ms ease}
+.btn,.icon-button,.quick-card,.topup-method-card,.nav-link{will-change:transform}
+.skeleton{position:relative;overflow:hidden;background:#ECEAE3;border-radius:10px}
+.skeleton:after{content:"";position:absolute;inset:0;transform:translateX(100%);background:linear-gradient(90deg,transparent,rgba(255,255,255,.7),transparent);animation:mersal-shimmer 1.4s infinite}
+@keyframes mersal-shimmer{to{transform:translateX(-100%)}}
+@media(max-width:980px){
+ .sidebar{width:220px;padding:20px 13px}
+ .main-area{width:calc(100% - 220px);margin-right:220px}
+ .page-content{padding:24px 20px 48px}
+ .topbar{padding:18px 22px}
+ .metric-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .quick-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:720px){
+ .app-shell{display:block}
+ .sidebar{position:relative;inset:auto;width:100%;height:auto;padding:12px 14px;display:block;border-left:0;border-bottom:1px solid rgba(214,183,121,.2)}
+ .brand{padding:0 2px 10px;border-bottom:0}
+ .brand-logo-small{width:38px;height:38px}
+ .side-caption,.sidebar-bottom{display:none}
+ .sidebar nav{display:flex;gap:6px;overflow-x:auto;padding:8px 0 2px;scrollbar-width:none}
+ .sidebar nav::-webkit-scrollbar{display:none}
+ .nav-link{white-space:nowrap;flex:0 0 auto;padding:9px 11px;font-size:12px}
+ .main-area{width:100%;margin:0}
+ .topbar{min-height:76px;padding:13px 16px;gap:10px}
+ .topbar h1{font-size:18px}
+ .top-actions{gap:7px}.role-chip{font-size:10px;padding:6px 9px}
+ .page-content{padding:18px 14px 38px}
+ .welcome-panel{padding:23px 20px;border-radius:17px}
+ .welcome-panel h2{font-size:21px}
+ .welcome-emblem{font-size:22px;padding:14px 17px}
+ .data-grid{grid-template-columns:1fr}
+}
+@media(max-width:420px){
+ .metric-grid{gap:9px}.metric-card{padding:13px}.metric-card strong{font-size:19px}
+ .quick-grid{grid-template-columns:1fr 1fr;gap:8px}
+ .quick-card{padding:13px;font-size:12px}
+ .top-actions .role-chip{display:none}
+}
+@media(prefers-reduced-motion:reduce){
+ .mersal-route-enter,.metric-card,.panel-card,.quick-card,.nav-link{animation:none!important;transition:none!important}
+}
