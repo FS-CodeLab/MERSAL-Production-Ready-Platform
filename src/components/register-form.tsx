@@ -9,14 +9,14 @@ export function RegisterForm(){
  const [terms,setTerms]=useState(false);const [busy,setBusy]=useState(false);const [error,setError]=useState("");const [notice,setNotice]=useState("");const [needsOtp,setNeedsOtp]=useState(false);const [otp,setOtp]=useState("");
  const next=new URLSearchParams(typeof window!=="undefined"?window.location.search:"").get("next")==="/apply"?"/apply":"/customer";
  function validatePhone(){
-  const digits=phone.replace(/\\D/g,"");const local=digits.startsWith("970")||digits.startsWith("972")?digits.slice(3):digits;
-  if(!/^0?(59|56)\\d{7}$/.test(local))throw new Error("أدخل رقم جوال فلسطيني صحيح يبدأ بـ 059 أو 056.");
+  const digits=phone.replace(/\D/g,"");const local=digits.startsWith("970")||digits.startsWith("972")?digits.slice(3):digits;
+  if(!/^0?(59|56)\d{7}$/.test(local))throw new Error("أدخل رقم جوال فلسطيني صحيح يبدأ بـ 059 أو 056.");
  }
  async function submit(e:FormEvent<HTMLFormElement>){
   e.preventDefault();setBusy(true);setError("");setNotice("");
   try{
    validatePhone();
-   if(name.trim().split(/\\s+/).length<2)throw new Error("أدخل الاسم الكامل كما يظهر في الهوية.");
+   if(name.trim().split(/\s+/).length<2)throw new Error("أدخل الاسم الكامل كما يظهر في الهوية.");
    if(password.length<8)throw new Error("كلمة المرور يجب ألا تقل عن 8 أحرف.");
    if(password!==confirmPassword)throw new Error("كلمتا المرور غير متطابقتين.");
    if(!terms)throw new Error("يجب الموافقة على الشروط والأحكام للمتابعة.");
