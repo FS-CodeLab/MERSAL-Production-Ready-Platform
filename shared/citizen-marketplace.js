@@ -1,0 +1,93 @@
+(() => {
+  const $ = id => document.getElementById(id);
+  let snapshot = null;
+  let cart = new Map();
+  const money = v => new Intl.NumberFormat("ar-PS",{style:"currency",currency:"ILS"}).format(Number(v||0));
+  const esc = s => String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  function ensureUI(){
+    if($("mersalMarketTools")) return;
+    const root=$("catalog");
+    if(!root) return;
+    const tools=document.createElement("div");
+    tools.id="mersalMarketTools";
+    tools.innerHTML='<div class="market-tools"><input id="marketSearch" placeholder="ابحث عن مطعم أو منتج أو تصنيف..." aria-label="بحث"><select id="marketBusiness"><option value="">كل المتاجر والمطاعم</option></select><button id="marketCartButton" type="button" class="secondary">السلة <span id="marketCartCount">0</span></button></div><div id="marketCartPanel" class="market-cart hidden"><div class="section-title"><h3>سلة مشترياتك</h3><button id="marketCloseCart" class="secondary" type="button">إغلاق</button></div><div id="marketCartItems"></div><div class="market-checkout"><label>منطقة التسليم</label><select id="marketZone"><option value="">اختر المنطقة</option></select><label>عنوان التوصيل بالتفصيل</label><input id="marketAddress" maxlength="300" placeholder="الشارع، الحي، أقرب معلم"><label>ملاحظات الطلب</label><textarea id="marketNotes" maxlength="500" placeholder="ملاحظات للمطعم أو الكابتن (اختياري)"></textarea><div id="marketTotal" class="market-total"></div><button id="marketCheckout" type="button">تأكيد الطلب وإرساله</button><p class="muted">الدفع النقدي عند الاستلام فقط عندما يكون مفعّلاً من الإدارة. يتم احتساب الأسعار والمخزون والتحقق منها داخل الخادم.</p><div id="marketMessage" class="notice hidden"></div></div></div>';
+    const list=$("catalogList"); root.insertBefore(tools,list);
+    const style=document.createElement("style");
+    style.textContent='.market-tools{display:grid;grid-template-columns:2fr 1fr auto;gap:10px;align-items:center;margin:15px 0}.market-tools input,.market-tools select{margin:0}.market-cart{background:#fff;border:1px solid var(--line);border-radius:20px;padding:18px;margin:15px 0;box-shadow:var(--shadow)}.market-cart-row{display:grid;grid-template-columns:1fr auto auto;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}.market-cart-row button{width:auto;margin:0;padding:8px 12px}.market-checkout{margin-top:18px}.market-total{font-weight:900;font-size:20px;margin:15px 0;color:var(--brand)}.market-product{display:flex;flex-direction:column;gap:8px}.market-product button{margin-top:auto}.market-product .product-price{font-weight:900;color:var(--brand);font-size:19px}.market-product .product-meta{font-size:12px;color:var(--muted)}@media(max-width:650px){.market-tools{grid-template-columns:1fr 1fr}.market-tools input{grid-column:1/-1}.market-tools button{grid-column:1/-1}.market-cart-row{grid-template-columns:1fr auto}.market-cart-row .line-total{grid-column:1/-1}}';
+    document.head.appendChild(style);
+    $("marketCartButton").onclick=()=>{$("marketCartPanel").classList.toggle("hidden");renderCart()};
+    $("marketCloseCart").onclick=()=> $("marketCartPanel").classList.add("hidden");
+    $("marketSearch").oninput=renderProducts;
+    $("marketBusiness").onchange=renderProducts;
+    $("marketCheckout").onclick=checkout;
+    $("marketCartItems").addEventListener("click",e=>{
+      const b=e.target.closest("[data-cart-action]"); if(!b)return;
+      const id=b.dataset.id, row=cart.get(id); if(!row)return;
+      if(b.dataset.cartAction==="remove")cart.delete(id);
+      else {row.quantity+=Number(b.dataset.delta);if(row.quantity<1)cart.delete(id);}
+      renderCart();renderProducts();
+    });
+    list.addEventListener("click",e=>{
+      const b=e.target.closest("[data-add-product]"); if(!b)return;
+      const p=(snapshot?.products||[]).find(x=>x.id===b.dataset.addProduct);if(!p)return;
+      const old=cart.get(p.id);if(old)old.quantity=Math.min(50,old.quantity+1);else cart.set(p.id,{product:p,quantity:1});
+      renderCart();b.textContent="أُضيف للسلة ✓";setTimeout(()=>{if(b.isConnected)b.textContent="أضف إلى السلة"},1100);
+    });
+  }
+  function renderProducts(){
+    if(!snapshot||!$("catalogList"))return;
+    const term=($("marketSearch")?.value||"").trim().toLowerCase(), biz=$("marketBusiness")?.value||"";
+    const rows=(snapshot.products||[]).filter(p=>(!biz||p.business_id===biz)&&(!term||[p.name,p.description,p.category,p.business_profiles?.business_name].join(" ").toLowerCase().includes(term)));
+    $("catalogList").innerHTML=rows.length?rows.map(p=>'<article class="card market-product"><span class="pill">'+esc(p.category||"منتج")+'</span><h3>'+esc(p.name)+'</h3><p>'+esc(p.description||"")+'</p><div class="product-meta">'+esc(p.business_profiles?.business_name||"متجر مِرسال")+'</div><div class="product-price">'+money(p.customer_price??p.price)+'</div><div class="product-meta">'+(p.track_inventory?'المخزون المتاح: '+esc(p.stock_quantity??0):'متاح للطلب')+'</div><button type="button" data-add-product="'+esc(p.id)+'" '+(p.track_inventory&&Number(p.stock_quantity)<=0?'disabled':'')+'>أضف إلى السلة</button></article>').join(""):'<div class="empty">لا توجد نتائج مطابقة أو لا توجد منتجات متاحة حالياً.</div>';
+  }
+  function renderCart(){
+    const entries=[...cart.values()], count=entries.reduce((s,x)=>s+x.quantity,0);
+    if($("marketCartCount"))$("marketCartCount").textContent=String(count);
+    if(!$("marketCartItems"))return;
+    $("marketCartItems").innerHTML=entries.length?entries.map(x=>'<div class="market-cart-row"><div><strong>'+esc(x.product.name)+'</strong><div class="muted">'+esc(x.product.business_profiles?.business_name||"")+' · '+money(x.product.customer_price??x.product.price)+'</div></div><div><button type="button" class="secondary" data-cart-action="remove" data-id="'+esc(x.product.id)+'">حذف</button></div><div><button type="button" class="secondary" data-cart-action="qty" data-delta="-1" data-id="'+esc(x.product.id)+'">−</button> '+x.quantity+' <button type="button" class="secondary" data-cart-action="qty" data-delta="1" data-id="'+esc(x.product.id)+'">+</button></div></div>').join(""):'<div class="empty">سلتك فارغة. أضف منتجات من المتاجر.</div>';
+    const estimate=entries.reduce((s,x)=>s+Number(x.product.customer_price??x.product.price)*x.quantity,0);
+    $("marketTotal").textContent="إجمالي المنتجات التقديري: "+money(estimate)+" · أجرة التوصيل يحددها النظام بعد اختيار المنطقة";
+  }
+  function fillOptions(){
+    const biz=[...new Map((snapshot.products||[]).map(p=>[p.business_id,{id:p.business_id,name:p.business_profiles?.business_name||"منشأة"}])).values()];
+    $("marketBusiness").innerHTML='<option value="">كل المتاجر والمطاعم</option>'+biz.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+'</option>').join("");
+    $("marketZone").innerHTML='<option value="">اختر المنطقة</option>'+(snapshot.zones||[]).map(z=>'<option value="'+esc(z.id)+'">'+esc(z.name)+'</option>').join("");
+  }
+  async function checkout(){
+    const msg=$("marketMessage");msg.classList.add("hidden");
+    try{
+      if(!cart.size)throw new Error("السلة فارغة.");
+      const zone=$("marketZone").value,address=$("marketAddress").value.trim(),notes=$("marketNotes").value.trim();
+      if(!zone)throw new Error("اختر منطقة التسليم.");
+      if(address.length<5)throw new Error("أدخل عنوان توصيل واضحاً (5 أحرف على الأقل).");
+      const grouped=new Map();
+      for(const {product,quantity} of cart.values()){
+        if(!grouped.has(product.business_id))grouped.set(product.business_id,[]);
+        grouped.get(product.business_id).push({product_id:product.id,quantity});
+      }
+      if(grouped.size>10)throw new Error("يمكن الطلب من 10 منشآت كحد أقصى في العملية الواحدة.");
+      const orders=[...grouped.entries()].map(([business_id,items])=>({business_id,to_zone:zone,delivery_address:address,notes,items}));
+      $("marketCheckout").disabled=true;
+      const result=await Mersal.api("citizen.create_multi_business_order",{orders,idempotency_key:crypto.randomUUID()});
+      cart.clear();renderCart();$("marketCartPanel").classList.add("hidden");
+      msg.textContent="تم إرسال "+(result.order_count||orders.length)+" طلب بنجاح. إجمالي الطلبات: "+money(result.total||0)+". تابع الحالة من قسم طلباتي.";
+      msg.classList.remove("hidden");msg.classList.remove("error");msg.classList.add("success");
+      if(typeof window.refresh==="function")await window.refresh();
+    }catch(e){msg.textContent=e.message||"تعذر إتمام الطلب";msg.classList.remove("hidden");msg.classList.add("error")}
+    finally{$("marketCheckout").disabled=false}
+  }
+  async function enrich(){
+    try{snapshot=await Mersal.api("dashboard");fillOptions();renderProducts();renderCart()}
+    catch(e){console.warn("Mersal marketplace unavailable",e)}
+  }
+  function start(){
+    ensureUI();
+    if(typeof window.refresh==="function"&&!window.__mersalMarketplaceWrapped){
+      const old=window.refresh;
+      window.refresh=async function(){const result=await old.apply(this,arguments);await enrich();return result};
+      window.__mersalMarketplaceWrapped=true;
+    }
+    if(window.Mersal)Mersal.session().then(s=>{if(s)enrich()});
+  }
+  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",start);else start();
+})();
