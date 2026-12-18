@@ -1,0 +1,9 @@
+{
+  "name": "@mersal/partner-sdk",
+  "version": "1.0.0-sandbox",
+  "description": "MERSAL ILS partner API SDK",
+  "type": "module",
+  "main": "./src/index.js",
+  "exports": "./src/index.js",
+  "engines": {"node": ">=20"}
+}
