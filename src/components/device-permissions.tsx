@@ -7,22 +7,39 @@ function base64ToBytes(value:string){
 }
 export function PushNotificationControl(){
   const [busy,setBusy]=useState(false);const [message,setMessage]=useState("");const [enabled,setEnabled]=useState(false);
-  useEffect(()=>{let active=true;if("serviceWorker" in navigator)navigator.serviceWorker.ready.then(registration=>registration.pushManager.getSubscription()).then(subscription=>{if(active&&subscription)setEnabled(true);}).catch(()=>{});return()=>{active=false;};},[]);
+  const [permission,setPermission]=useState<NotificationPermission>("default");
+  function refreshPermission(){
+    if(!("Notification" in window)){setMessage("هذا المتصفح لا يدعم إشعارات الويب.");return;}
+    setPermission(Notification.permission);
+    setMessage(Notification.permission==="granted"?"إذن الإشعارات مسموح. يمكنك تفعيل الاشتراك الآن.":Notification.permission==="denied"?"الإذن مرفوض من المتصفح. غيّر إعداد الموقع إلى سماح ثم اضغط تحديث الحالة.":"لم يُحسم الإذن بعد. اضغط تفعيل الإشعارات لعرض طلب السماح.");
+  }
+  useEffect(()=>{
+    let active=true;
+    if("Notification" in window)setPermission(Notification.permission);
+    if("serviceWorker" in navigator)navigator.serviceWorker.ready.then(registration=>registration.pushManager.getSubscription()).then(subscription=>{if(active&&subscription)setEnabled(true);}).catch(()=>{});
+    return()=>{active=false;};
+  },[]);
   async function enable(){
     setBusy(true);setMessage("");
     try{
-      if(!("serviceWorker" in navigator)||!("PushManager" in window)||!("Notification" in window))throw new Error("متصفحك لا يدعم إشعارات PWA.");
+      if(!("serviceWorker" in navigator)||!("PushManager" in window)||!("Notification" in window))throw new Error("متصفحك لا يدعم إشعارات تطبيق مِرسال.");
+      let permissionValue=Notification.permission;
+      if(permissionValue==="denied"){
+        setPermission(permissionValue);
+        throw new Error("الإشعارات محظورة من إعدادات الموقع. في Chrome: اضغط رمز الإعدادات بجانب عنوان الموقع، ثم إعدادات الموقع، ثم الإشعارات واختر سماح. أعد تحميل الصفحة واضغط «تحديث حالة الإذن».");
+      }
+      if(permissionValue==="default")permissionValue=await Notification.requestPermission();
+      setPermission(permissionValue);
+      if(permissionValue!=="granted")throw new Error("لم تمنح إذن الإشعارات. اسمح بها من إعدادات الموقع ثم حاول مجددًا.");
       const publicKey=process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
-      if(!publicKey)throw new Error("لم يتم إعداد مفتاح إشعارات مِرسال على الخادم.");
-      const permission=await Notification.requestPermission();
-      if(permission!=="granted")throw new Error("لم تسمح بالإشعارات. فعّلها من إعدادات المتصفح.");
+      if(!publicKey)throw new Error("لم يتم إعداد مفتاح الإشعارات العام على الخادم.");
       const registration=await navigator.serviceWorker.ready;
       let subscription=await registration.pushManager.getSubscription();
       if(!subscription)subscription=await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:base64ToBytes(publicKey)});
       const response=await fetch("/api/push/subscribe",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({subscription:subscription.toJSON()})});
-      const result=await response.json();
-      if(!response.ok)throw new Error(result.error||"تعذر حفظ الاشتراك.");
-      setEnabled(true);setMessage("تم تفعيل إشعارات مِرسال على هذا الجهاز.");
+      const result=await response.json().catch(()=>({}));
+      if(!response.ok)throw new Error(result.error||"تعذر حفظ اشتراك الإشعارات.");
+      setEnabled(true);setMessage("تم حفظ اشتراك الإشعارات لهذا الجهاز. يعتمد وصول التنبيهات الفعلية أيضًا على اكتمال إعداد خادم الإرسال.");
     }catch(error){setMessage(error instanceof Error?error.message:"تعذر تفعيل الإشعارات.");}
     finally{setBusy(false);}
   }
@@ -36,11 +53,12 @@ export function PushNotificationControl(){
         if(!response.ok)throw new Error("تعذر إلغاء اشتراك الخادم.");
         await subscription.unsubscribe();
       }
-      setEnabled(false);setMessage("تم إيقاف إشعارات هذا الجهاز.");
+      setEnabled(false);setMessage("تم إيقاف اشتراك إشعارات هذا الجهاز.");
     }catch(error){setMessage(error instanceof Error?error.message:"تعذر إيقاف الإشعارات.");}
     finally{setBusy(false);}
   }
-  return <section className="panel-card device-permission-card"><div><span className="eyebrow">ابقَ على اتصال</span><h3>إشعارات مِرسال</h3><p className="muted">تنبيهات الطلبات وحالة التوصيل والحركات المهمة، حتى عند إغلاق التطبيق بعد تثبيته والسماح بالإشعارات.</p></div><button className="btn btn-primary" type="button" disabled={busy} onClick={enabled?disable:enable}>{busy?"جارٍ التنفيذ...":enabled?"إيقاف إشعارات هذا الجهاز":"تفعيل الإشعارات"}</button>{message&&<p className="form-hint" role="status">{message}</p>}</section>;
+  const permissionLabel=permission==="granted"?"الإذن مسموح":permission==="denied"?"الإذن محظور":"بانتظار الإذن";
+  return <section className="panel-card device-permission-card"><div><span className="eyebrow">ابقَ على اتصال</span><h3>إشعارات مِرسال</h3><p className="muted">تنبيهات الطلبات وحالة التوصيل والحركات المهمة. يلزم السماح من المتصفح، كما يلزم اكتمال إعداد خادم الإرسال حتى تصل التنبيهات الفعلية.</p><small className="permission-state">حالة إذن المتصفح: {permissionLabel}</small></div><div className="permission-actions"><button className="btn btn-primary" type="button" disabled={busy} onClick={enabled?disable:enable}>{busy?"جارٍ التنفيذ...":enabled?"إيقاف إشعارات هذا الجهاز":permission==="denied"?"عرض تعليمات السماح":"تفعيل الإشعارات"}</button><button className="btn btn-secondary" type="button" disabled={busy} onClick={refreshPermission}>تحديث حالة الإذن</button></div>{message&&<p className="form-hint" role="status">{message}</p>}</section>;
 }
 export function LocationShareControl(){
   const [busy,setBusy]=useState(false);const [message,setMessage]=useState("");const [coords,setCoords]=useState<{latitude:number;longitude:number;accuracy:number}|null>(null);
