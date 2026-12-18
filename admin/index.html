@@ -33,4 +33,5 @@ async function openReceipt(encodedPath){try{const path=decodeURIComponent(encode
 async function reviewTopup(id,approved){let reason="";if(!approved){reason=prompt("سبب رفض طلب الشحن:")||"";if(!reason.trim())return}if(!confirm(approved?"تأكيد قبول طلب الشحن؟":"تأكيد رفض طلب الشحن؟"))return;try{await Mersal.api("admin.review_topup",{request_id:id,approved,reason});msg("alert",approved?"تم اعتماد طلب الشحن.":"تم رفض طلب الشحن.");await refresh()}catch(e){msg("alert",e.message,true)}}
 async function reviewWithdrawal(id,paid){let reference="",reason="";if(paid){reference=prompt("أدخل مرجع عملية الدفع من مزود الخدمة:")||"";if(!reference.trim())return}else{reason=prompt("سبب رفض السحب:")||"";if(!reason.trim())return}if(!confirm(paid?"تأكيد تسوية السحب بعد التحقق من الدفع؟":"رفض السحب وإعادة المبلغ إلى المحفظة؟"))return;try{await Mersal.api("admin.review_withdrawal",{request_id:id,paid,provider_reference:reference,reason});msg("alert",paid?"تم تسجيل التسوية بمرجع المزود.":"تم رفض السحب وإعادة المبلغ.");await refresh()}catch(e){msg("alert",e.message,true)}}
 async function logout(){await Mersal.logout();location.reload()}Mersal.session().then(s=>s&&refresh());
-</script></body></html>
+</script><script src="../shared/portal-ops.js"></script>
+</body></html>
