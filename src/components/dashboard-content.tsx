@@ -46,7 +46,7 @@ export async function DashboardContent({ kind }: { kind: "customer" | "portal" |
     ...(grants.has("support.manage")?[["الدعم","/admin/support"] as [string,string]]:[]),
     ...(grants.has("settings.manage")?[["الإعدادات التشغيلية","/admin/settings"] as [string,string]]:[])
   ];
-  const quickLinks = isEmployee ? employeeLinks : kind === "customer"
+  const quickLinks: Array<[string, string]> = isEmployee ? employeeLinks : kind === "customer"
     ? [["اكتشف المتاجر", "/customer/discover"], ["طلباتي", "/customer/orders"], ["محفظتي", "/customer/wallet"]]
     : kind === "portal"
       ? [["إدارة الطلبات", "/portal/orders"], ["المنتجات", "/portal/products"], ["المحفظة والمستحقات", "/portal/wallet"]]
