@@ -17,9 +17,9 @@ export function ProfessionalApplicationForm({categories}:{categories:Category[]}
  const [busy,setBusy]=useState(false);const [error,setError]=useState("");const [success,setSuccess]=useState("");
  const cleanPhone=normalizePalestinePhone(phone);
  function validatePhone(){
-  const digits=phone.replace(/\\D/g,"");
+  const digits=phone.replace(/\D/g,"");
   const local=digits.startsWith("970")||digits.startsWith("972")?digits.slice(3):digits;
-  if(!/^0?(59|56)\\d{7}$/.test(local))throw new Error("أدخل رقم جوال فلسطيني صحيح يبدأ بـ 059 أو 056.");
+  if(!/^0?(59|56)\d{7}$/.test(local))throw new Error("أدخل رقم جوال فلسطيني صحيح يبدأ بـ 059 أو 056.");
  }
  async function completeApplication(userId:string){
   const supabase=createSupabaseBrowserClient();
@@ -60,7 +60,8 @@ export function ProfessionalApplicationForm({categories}:{categories:Category[]}
    if(password.length<8)throw new Error("كلمة المرور يجب ألا تقل عن 8 أحرف.");
    if(password!==confirmPassword)throw new Error("كلمتا المرور غير متطابقتين.");
    if(!terms)throw new Error("يجب الموافقة على اتفاقية مِرسال قبل المتابعة.");
-   if(type==="captain"&&name.trim().split(/\\s+/).length<4)throw new Error("أدخل الاسم الرباعي للكابتن.");\n   if(type==="business"&&name.trim().split(/\\s+/).length<2)throw new Error("أدخل اسم صاحب المنشأة كاملًا.");
+   if(type==="captain"&&name.trim().split(/\s+/).length<4)throw new Error("أدخل الاسم الرباعي للكابتن.");
+   if(type==="business"&&name.trim().split(/\s+/).length<2)throw new Error("أدخل اسم صاحب المنشأة كاملًا.");
    if(!city.trim()||!address.trim())throw new Error("المحافظة/المدينة والعنوان التفصيلي مطلوبان.");
    if(type==="captain"&&!vehicle)throw new Error("حدد وسيلة التوصيل.");
    if(type==="business"&&(!businessName.trim()||!businessType))throw new Error("اسم المنشأة ونوع النشاط مطلوبان.");
