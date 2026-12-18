@@ -9,7 +9,7 @@ const common = [
  {href:"orders",label:"الطلبات",icon:ShoppingBag},
  {href:"wallet",label:"المحفظة",icon:Wallet}
 ];
-const customer = [...common,{href:"discover",label:"اكتشف المتاجر",icon:Store},{href:"addresses",label:"عناويني",icon:Truck},{href:"notifications",label:"الإشعارات",icon:Bell},{href:"support",label:"الدعم والمساعدة",icon:Headset},{href:"profile",label:"ملفي الشخصي",icon:UserCircle}];
+const customer = [...common,{href:"discover",label:"اكتشف المتاجر",icon:Store},{href:"addresses",label:"عناويني",icon:Truck},{href:"notifications",label:"الإشعارات",icon:Bell},{href:"support",label:"الدعم والمساعدة",icon:Headset},{href:"profile",label:"ملفي الشخصي",icon:UserCircle},{href:"applications",label:"طلبات الانضمام",icon:FileText}];
 const operator = [...common,{href:"products",label:"المنتجات والمخزون",icon:Package},{href:"business",label:"لوحة المنشأة",icon:Store},{href:"captain",label:"مهام التوصيل",icon:Truck},{href:"documents",label:"الوثائق والتوثيق",icon:FileText}];
 const admin = [...common,{href:"users",label:"المستخدمون",icon:Users},{href:"businesses",label:"المنشآت والكباتن",icon:Store},{href:"documents",label:"مراجعة الوثائق",icon:FileText},{href:"accounting",label:"المحاسبة",icon:ReceiptText},{href:"payments",label:"مزودو الدفع",icon:CreditCard},{href:"coupons",label:"الكوبونات",icon:Tags},{href:"support",label:"الدعم",icon:Headset},{href:"security",label:"الصلاحيات والتدقيق",icon:ShieldCheck},{href:"settings",label:"الإعدادات",icon:Settings}];
 
@@ -32,7 +32,7 @@ export function PortalShell({kind,session,children}:{kind:"customer"|"portal"|"a
  const businessOnly = session.roles.includes("business") && !session.roles.includes("captain");
  const navGroups = kind === "customer"
   ? [
-    {label:"الخدمات والطلبات",items:[customer[0],customer[3],customer[1],customer[4]]},
+    {label:"الخدمات والطلبات",items:[customer[0],customer[3],customer[1],customer[4],customer[8]]},
     {label:"حساب المواطن",items:[customer[2],customer[5],customer[6],customer[7]]}
    ]
   : kind === "portal" && captainOnly
