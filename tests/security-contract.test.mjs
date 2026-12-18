@@ -35,7 +35,8 @@ test("admin actions map to explicit employee grants", async () => {
 test("employee navigation is limited to granted modules", async () => {
   const source = await read("../src/components/portal-shell.tsx");
   assert.match(source, /const employeeNav = \[/);
-  assert.match(source, /employee\?employeeNav:admin/);
+  assert.match(source, /const navGroups = kind === "customer"/);
+  assert.match(source, /items:employeeNav/);
   assert.match(source, /grants\.has\("finance.read"\)/);
 });
 
