@@ -7,6 +7,6 @@ export async function createSupabaseServerClient(){
   const store=await cookies();
   return createServerClient(url,key,{cookies:{
     getAll(){return store.getAll();},
-    setAll(values){try{values.forEach(({name,value,options})=>store.set(name,value,options));}catch{}}
+    setAll(values: {name:string;value:string;options?:any}[]){try{values.forEach(({name,value,options})=>store.set(name,value,options));}catch{}}
   }});
 }
