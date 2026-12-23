@@ -11,7 +11,7 @@ export function ProfessionalApplicationForm({categories}:{categories:Category[]}
  const [city,setCity]=useState("");const [zone,setZone]=useState("");const [address,setAddress]=useState("");
  const [businessName,setBusinessName]=useState("");const [businessType,setBusinessType]=useState(categories[0]?.slug||"");
  const [vehicle,setVehicle]=useState("");const [vehiclePlate,setVehiclePlate]=useState("");const [licenseInfo,setLicenseInfo]=useState("");
- const [contactPhone,setContactPhone]=useState("");const [contactEmail,setContactEmail]=useState("");const [hours,setHours]=useState("");const [deliveryAreas,setDeliveryAreas]=useState("");
+ const [contactPhone,setContactPhone]=useState("");const [hours,setHours]=useState("");const [deliveryAreas,setDeliveryAreas]=useState("");
  const [files,setFiles]=useState<File[]>([]);const [logoFile,setLogoFile]=useState<File|null>(null);
  const [terms,setTerms]=useState(false);const [needsOtp,setNeedsOtp]=useState(false);const [otp,setOtp]=useState("");
  const [busy,setBusy]=useState(false);const [error,setError]=useState("");const [success,setSuccess]=useState("");
@@ -42,7 +42,7 @@ export function ProfessionalApplicationForm({categories}:{categories:Category[]}
    if(type==="business"&&logoFile===file)logoPath=storagePath;
   }
   const businessData=type==="business"
-   ?{contact_phone:contactPhone.trim(),contact_email:contactEmail.trim(),opening_hours:hours.trim(),delivery_areas:deliveryAreas.trim(),license_information:licenseInfo.trim(),logo_path:logoPath}
+   ?{contact_phone:contactPhone.trim(),opening_hours:hours.trim(),delivery_areas:deliveryAreas.trim(),license_information:licenseInfo.trim(),logo_path:logoPath}
    :{vehicle_plate:vehiclePlate.trim(),driving_license_information:licenseInfo.trim()};
   const {data,error}=await supabase.functions.invoke("mersal-api",{body:{action:"professional.submit_application",application_type:type,payload:{
    full_name:name.trim(),phone:cleanPhone,city:city.trim(),work_zone:zone.trim(),address:address.trim(),
@@ -126,7 +126,6 @@ export function ProfessionalApplicationForm({categories}:{categories:Category[]}
     <label>الاسم التجاري للمنشأة *<input required value={businessName} onChange={e=>setBusinessName(e.target.value)} disabled={needsOtp}/></label>
     <label>نوع النشاط *<select required value={businessType} onChange={e=>setBusinessType(e.target.value)} disabled={needsOtp}><option value="">اختر التصنيف</option>{categories.map(c=><option key={c.id} value={c.slug}>{c.name}</option>)}</select></label>
     <label>رقم التواصل الخاص بالمنشأة *<input required inputMode="tel" value={contactPhone} onChange={e=>setContactPhone(e.target.value)} disabled={needsOtp}/></label>
-    <label>بريد التواصل (اختياري)<input type="email" value={contactEmail} onChange={e=>setContactEmail(e.target.value)} disabled={needsOtp}/></label>
     <label className="span-all">ساعات العمل<textarea rows={2} value={hours} onChange={e=>setHours(e.target.value)} placeholder="مثال: يوميًا من 9 صباحًا حتى 10 مساءً" disabled={needsOtp}/></label>
     <label className="span-all">مناطق التوصيل<textarea rows={2} value={deliveryAreas} onChange={e=>setDeliveryAreas(e.target.value)} placeholder="المناطق التي تغطيها المنشأة" disabled={needsOtp}/></label>
     <label className="span-all">معلومات الوثائق التجارية<textarea rows={2} value={licenseInfo} onChange={e=>setLicenseInfo(e.target.value)} placeholder="رقم الترخيص أو بيانات السجل التجاري إن وجدت" disabled={needsOtp}/></label>
