@@ -50,7 +50,7 @@ export function AdminOpsConsole({section}:{section:Section}){
   <header className="ops-head"><Link href="/" className="ops-brand">مِرسال<small>MERSAL CONTROL CENTER</small></Link><Link className="ops-link" href="/">العودة للموقع ↗</Link></header>
   <section className="ops-title"><span className="eyebrow">مركز التحكم التشغيلي والأمني</span><h1>{meta.icon} {meta.title}</h1><p>{meta.desc}</p></section>
   <nav className="ops-nav">{nav.map(([key,label,url])=><Link key={key} href={url} className={section===key?"active":""}>{label}</Link>)}</nav>
-  {loading?<div className="ops-panel ops-loading">جارٍ التحقق من صلاحيات الإدارة وتحميل البيانات…</div>:error?<div className="ops-panel"><p className="ops-error">{error}</p><button className="ops-button" onClick={()=>void load()}>إعادة المحاولة</button></div>:<>
+  {loading?<div className="ops-panel ops-loading">جارٍ التحقق من صلاحيات الإدارة وتحميل البيانات…</div>:error?<div className="ops-panel"><p className="ops-error">{error}</p><div className="ops-actions"><Link className="ops-button" href="/login">تسجيل الدخول</Link><button className="ops-button" onClick={()=>void load()}>إعادة المحاولة</button></div></div>:<>
    {notice&&<div className="ops-note success">{notice}</div>}
    {section==="security"&&<SecurityView data={data}/>}
    {section==="passwords"&&<PasswordView/>}
