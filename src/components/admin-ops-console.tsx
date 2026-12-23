@@ -77,7 +77,48 @@ function PaymentsView({data,busy,onPreflight}:{data:any;busy:string;onPreflight:
  const providers=data||[];
  const known=[{provider_code:"jawwal_pay",display_name:"Jawwal Pay"},{provider_code:"palpay",display_name:"PalPay"}];
  const rows=known.map(k=>providers.find((p:any)=>p.provider_code===k.provider_code)||k);
- return <><section className="ops-grid"><div className="ops-stat"><b>{rows.filter((p:any)=>p.enabled).length}</b><span>مزود مفعل</span></div><div className="ops-stat"><b>{rows.filter((p:any)=>p.adapter_status==="ready").length}</b><span>موائم معتمد</span></div><div className="ops-stat"><b>{rows.filter((p:any)=>p.secret_configured).length}</b><span>أسرار مخزنة</span></div><div className="ops-stat"><b>{rows.length}</b><span>مزود ضمن الخطة</span></div></section><section className="ops-panel"><h2>حالة مزودي الدفع</h2><div className="ops-table-wrap"><table className="ops-table"><thead><tr><th>المزود</th><th>البيئة</th><th>بيانات التاجر</th><th>السر</th><th>حالة الموائم</th><th>التشغيل</th><th>الفحص</th></tr></thead><tbody>{rows.map((p:any)=><tr key={p.provider_code}><td><b>{p.display_name}</b></td><td>{p.mode||"—"}</td><td>{p.endpoint_configured&&p.merchant_configured?"مكتملة جزئياً":"تحتاج بيانات رسمية"}</td><td><Status kind={p.secret_configured?"ok":"warn"}>{p.secret_configured?"موجود":"غير موجود"}</Status></td><td><Status kind={p.adapter_status==="ready"?"ok":"warn"}>{p.adapter_status||"بانتظار الموائم الرسمي"}</Status></td><td><Status kind={p.enabled?"ok":"warn"}>{p.enabled?"مفعل":"متوقف"}</Status></td><td><button className="ops-button" disabled={!!busy||!p.provider_code} onClick={()=>onPreflight(p.provider_code)}>{busy===p.provider_code?"جارٍ الفحص…":"فحص الإعداد"}</button></td></tr>)}</tbody></table></div><div className="ops-note danger" style={{marginTop:16}}>لا يوجد تكامل إنتاجي مثبت حتى الآن. لن يتم إرسال دفعات أو تفعيل الدفع الإلكتروني قبل استلام وثائق API الرسمية وبيانات التاجر ومفاتيح الاعتماد من Jawwal Pay وPalPay، ثم اختبار sandbox والـ webhooks والمصالحة.</div></section></>
+ const [provider,setProvider]=useState("jawwal_pay");
+ const selected=rows.find((p:any)=>p.provider_code===provider)||rows[0];
+ const [endpoint,setEndpoint]=useState(selected?.endpoint_url||"");
+ const [merchant,setMerchant]=useState(selected?.merchant_id||"");
+ const [publicKey,setPublicKey]=useState(selected?.public_key||"");
+ const [secret,setSecret]=useState("");
+ const [mode,setMode]=useState(selected?.mode||"sandbox");
+ const [saving,setSaving]=useState(false);
+ const [notice,setNotice]=useState("");
+ const [formError,setFormError]=useState("");
+ function choose(code:string){
+  setProvider(code);const row=rows.find((p:any)=>p.provider_code===code);
+  setEndpoint(row?.endpoint_url||"");setMerchant(row?.merchant_id||"");setPublicKey(row?.public_key||"");setSecret("");setMode(row?.mode||"sandbox");setNotice("");setFormError("");
+ }
+ async function save(e:React.FormEvent<HTMLFormElement>){
+  e.preventDefault();setSaving(true);setNotice("");setFormError("");
+  try{
+   if(!endpoint.startsWith("https://"))throw new Error("يجب إدخال عنوان API الرسمي الذي يقدمه مزود الخدمة ويبدأ بـ https://");
+   if(!merchant.trim()||!publicKey.trim()||!secret.trim())throw new Error("أدخل معرّف التاجر والمفتاح العام والسر الرسمي من المزود.");
+   const supabase=createSupabaseBrowserClient();
+   const {data:result,error}=await supabase.functions.invoke("mersal-api",{body:{action:"admin.save_payment_provider",provider_code:provider,endpoint_url:endpoint.trim(),merchant_id:merchant.trim(),public_key:publicKey.trim(),api_secret:secret,mode}});
+   if(error)throw new Error(error.message);
+   if(result?.error)throw new Error(String(result.error));
+   setSecret("");setNotice("تم حفظ الإعدادات. السر لا يُعرض مرة أخرى، ويظل المزود متوقفاً حتى اعتماد موائم API واختبار الاتصال الرسمي.");
+  }catch(e){setFormError(e instanceof Error?e.message:"تعذر حفظ إعدادات المزود.");}
+  finally{setSaving(false);}
+ }
+ return <><section className="ops-grid"><div className="ops-stat"><b>{rows.filter((p:any)=>p.enabled).length}</b><span>مزود مفعل</span></div><div className="ops-stat"><b>{rows.filter((p:any)=>p.adapter_status==="ready").length}</b><span>موائم معتمد</span></div><div className="ops-stat"><b>{rows.filter((p:any)=>p.secret_configured).length}</b><span>أسرار مخزنة</span></div><div className="ops-stat"><b>{rows.length}</b><span>مزود ضمن الخطة</span></div></section>
+ <section className="ops-panel"><h2>حالة مزودي الدفع</h2><div className="ops-table-wrap"><table className="ops-table"><thead><tr><th>المزود</th><th>البيئة</th><th>بيانات التاجر</th><th>السر</th><th>حالة الموائم</th><th>التشغيل</th><th>الفحص</th></tr></thead><tbody>{rows.map((p:any)=><tr key={p.provider_code}><td><b>{p.display_name}</b></td><td>{p.mode||"—"}</td><td>{p.endpoint_configured&&p.merchant_configured?"موجودة":"تحتاج إعداداً"}</td><td><Status kind={p.secret_configured?"ok":"warn"}>{p.secret_configured?"موجود":"غير موجود"}</Status></td><td><Status kind={p.adapter_status==="ready"?"ok":"warn"}>{p.adapter_status||"بانتظار الموائم الرسمي"}</Status></td><td><Status kind={p.enabled?"ok":"warn"}>{p.enabled?"مفعل":"متوقف"}</Status></td><td><button className="ops-button" disabled={!!busy} onClick={()=>onPreflight(p.provider_code)}>{busy===p.provider_code?"جارٍ الفحص…":"فحص الإعداد"}</button></td></tr>)}</tbody></table></div></section>
+ <section className="ops-panel"><h2>إعداد حساب مزود الدفع</h2><p className="ops-muted">أدخل بيانات الاعتماد الرسمية فقط بعد استلامها من المزود. تُرسل المفاتيح إلى الخادم وتُشفّر قبل التخزين؛ لا تظهر قيمة السر بعد الحفظ.</p>
+ <form onSubmit={save} className="ops-form">
+  <label>مزود الخدمة<select value={provider} onChange={e=>choose(e.target.value)}><option value="jawwal_pay">Jawwal Pay</option><option value="palpay">PalPay</option></select></label>
+  <label>بيئة التشغيل<select value={mode} onChange={e=>setMode(e.target.value)}><option value="sandbox">Sandbox / اختبار</option><option value="production">Production / إنتاج</option></select></label>
+  <label className="span-all">عنوان API الرسمي<input required type="url" value={endpoint} onChange={e=>setEndpoint(e.target.value)} placeholder="https://..." dir="ltr"/></label>
+  <label>معرّف التاجر<input required value={merchant} onChange={e=>setMerchant(e.target.value)} autoComplete="off"/></label>
+  <label>المفتاح العام<input required value={publicKey} onChange={e=>setPublicKey(e.target.value)} autoComplete="off" dir="ltr"/></label>
+  <label className="span-all">المفتاح السري الرسمي<input required type="password" value={secret} onChange={e=>setSecret(e.target.value)} autoComplete="new-password" dir="ltr" placeholder="لن يُعرض بعد الحفظ"/></label>
+  {formError&&<p className="form-error span-all">{formError}</p>}{notice&&<p className="form-success span-all">{notice}</p>}
+  <div className="ops-actions span-all"><button className="ops-button" disabled={saving}>{saving?"جارٍ الحفظ والتشفير…":"حفظ بيانات المزود مشفّرة"}</button></div>
+ </form>
+ <div className="ops-note danger" style={{marginTop:16}}>حفظ المفاتيح لا يعني أن الدفع أصبح جاهزاً. يلزم موائم API معتمد، وتوقيع Webhook موثوق، واختبار Sandbox ثم موافقة المزود على الإنتاج. لا تُفعّل الدفع قبل اجتياز هذه المراحل.</div>
+ </section></>
 }
 function OperationsView({data}:{data:any}){
  const orders=data?.orders||{};
