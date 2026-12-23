@@ -1,0 +1,2 @@
+import {LoginForm} from "@/components/login-form";
+export default function LoginPage(){return <main className="auth-page" dir="rtl"><section className="auth-split"><aside className="auth-brand-panel"><span className="brand-mark">م</span><h1>مِرسال</h1><p>طريقك الأسرع للوصول</p><small>بوابة الدخول الآمن</small></aside><div className="auth-form-panel"><span className="eyebrow">مرحباً بعودتك</span><h2>تسجيل الدخول</h2><p className="auth-description">استخدم رقم الجوال أو البريد الإلكتروني وكلمة المرور المسجلة في حسابك.</p><LoginForm/></div></section></main>}
