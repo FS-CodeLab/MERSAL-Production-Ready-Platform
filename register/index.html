@@ -52,7 +52,7 @@ async function signup(){
   $("sentPhone").textContent=phone;
   $("signupFields").classList.add("hidden");
   $("otpBox").classList.remove("hidden");
-  if(data.session){note("تم إنشاء الحساب والتحقق منه. يمكنك الآن تسجيل الدخول.");$("otpBox").classList.add("hidden")}
+  if(data.session){note("تم إنشاء الحساب والتحقق منه. جارٍ فتح بوابة المواطن…");$("otpBox").classList.add("hidden");location.replace("/citizen/")}
   else note("تم إرسال رمز SMS. أدخله لإكمال التسجيل.");
  }catch(e){note(e.message||"تعذر إنشاء الحساب. تحقق من رقم الجوال وحاول مجدداً.",true)}
  finally{$("signupBtn").disabled=false}
@@ -62,10 +62,11 @@ async function verify(){
   const phone=verifiedPhone||normalizedInput(),token=$("otp").value.trim();
   if(!/^\d{6,10}$/.test(token))throw new Error("أدخل رمز التحقق الذي وصلك برسالة SMS.");
   $("verifyBtn").disabled=true;
-  const {error}=await Mersal.db.auth.verifyOtp({phone,token,type:"sms"});
+  const {data,error}=await Mersal.db.auth.verifyOtp({phone,token,type:"sms"});
   if(error)throw error;
-  note("تم التحقق من رقم الجوال بنجاح. أصبح حسابك جاهزاً لتسجيل الدخول.");
-  $("otpBox").classList.add("hidden");
+  if(!data.session)throw new Error("تم التحقق، لكن لم تُنشأ جلسة دخول. ارجع وسجّل الدخول من بوابة المواطن.");
+  note("تم التحقق من رقم الجوال بنجاح. جارٍ فتح حسابك…");
+  location.replace("/citizen/");
  }catch(e){note(e.message,true)}
  finally{$("verifyBtn").disabled=false}
 }
