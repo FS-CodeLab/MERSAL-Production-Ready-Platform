@@ -7,4 +7,39 @@ async function transfer(){try{const phone=$("transferPhone").value.trim(),amount
 async function withdraw(){try{const amount=Number($("withdrawAmount").value),provider=$("withdrawProvider").value,destination=$("withdrawDestination").value.trim();if(!(amount>0)||!provider||!destination)throw new Error("أكمل بيانات السحب");await Mersal.api("professional.request_withdrawal",{amount,provider,destination});msg("withdrawMsg","تم تسجيل طلب السحب وحجز المبلغ من رصيدك لحين المراجعة.");await refresh()}catch(e){msg("withdrawMsg",e.message,true)}}
 async function logout(){await Mersal.logout();location.reload()}Mersal.session().then(s=>s&&refresh());
 </script><script src="../shared/portal-ops.js"></script>
+
+<script>
+(function(){
+ const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+ const safeLogo=u=>/^https?:\/\//i.test(String(u||""))?String(u):"";
+ function panel(){
+  let p=document.getElementById("walletV4Panel"); if(p)return p;
+  p=document.createElement("div");p.id="walletV4Panel";p.className="card";p.style.marginTop="15px";
+  p.innerHTML='<h3>شحن المحفظة والأرباح اليومية</h3><p class="muted">اختر مزود الدفع المتاح، ثم أدخل المبلغ. تظهر الأرباح من الحركات المالية المسجلة فعلياً.</p><div id="walletProviderButtons" class="grid"></div><div id="walletTopupForm" class="hidden"><label>المبلغ بالشيكل</label><input id="walletTopupAmount" type="number" min="1" step="0.01" placeholder="المبلغ"><button id="walletTopupSubmit" type="button">تأكيد طلب الشحن</button><div id="walletTopupMsg" class="notice hidden"></div></div><h3 style="margin-top:18px">الأرباح اليومية</h3><div id="walletDailyEarnings" class="list"></div>';
+  const tx=document.getElementById("txList"); if(tx&&tx.parentElement)tx.parentElement.appendChild(p); else document.getElementById("wallet")?.appendChild(p);
+  return p;
+ }
+ async function refreshWalletExtras(){
+  if(!await Mersal.session())return;
+  let d;try{d=await Mersal.api("dashboard")}catch(e){return}
+  const p=panel(),buttons=p.querySelector("#walletProviderButtons"),form=p.querySelector("#walletTopupForm"),amount=p.querySelector("#walletTopupAmount"),submit=p.querySelector("#walletTopupSubmit"),msgBox=p.querySelector("#walletTopupMsg");
+  const providers=d.payment_methods||[];
+  buttons.innerHTML="";
+  if(!providers.length){buttons.innerHTML='<div class="empty">لا توجد وسائل شحن مفعلة حالياً. ستظهر هنا بعد تفعيلها من لوحة الإدارة.</div>';}
+  providers.forEach(provider=>{
+   const b=document.createElement("button");b.type="button";b.className="secondary";b.style.display="flex";b.style.alignItems="center";b.style.gap="10px";
+   const logo=safeLogo(provider.logo_path);
+   b.innerHTML=(logo?'<img src="'+esc(logo)+'" alt="" style="width:34px;height:34px;object-fit:contain;background:#fff;border-radius:8px;padding:3px">':'<span style="width:34px;height:34px;display:grid;place-items:center;background:#f3eee2;border-radius:8px">₪</span>')+'<span>شحن عبر '+esc(provider.name)+'</span>';
+   b.addEventListener("click",()=>{form.classList.remove("hidden");form.dataset.providerId=provider.id;msgBox.classList.add("hidden");amount.focus()});buttons.appendChild(b);
+  });
+  submit.onclick=async()=>{try{const value=Number(amount.value);if(!(value>=1))throw new Error("أدخل مبلغاً صحيحاً");submit.disabled=true;const result=await Mersal.api("wallet.topup",{provider_id:form.dataset.providerId,amount:value,idempotency_key:crypto.randomUUID()});msgBox.textContent=result?.status==="pending"?"تم إنشاء طلب الشحن. سيكتمل بعد استجابة مزود الدفع والتحقق منها.":"تم إرسال طلب الشحن.";msgBox.classList.remove("hidden","error");amount.value="";}catch(e){msgBox.textContent=e.message;msgBox.classList.remove("hidden");msgBox.classList.add("error")}finally{submit.disabled=false}};
+  const daily=p.querySelector("#walletDailyEarnings");const rows=d.daily_earnings||[];
+  daily.innerHTML=rows.length?rows.map(x=>'<div class="item"><strong>'+esc(x.earning_day)+'</strong><p>'+esc(money(x.gross_earnings,x.currency||"ILS"))+' · '+esc(x.earning_transactions)+' حركة</p></div>').join(""):'<div class="empty">لا توجد أرباح مسجلة حتى الآن.</div>';
+ }
+ const base=window.refresh;
+ if(typeof base==="function")window.refresh=async function(){await base();await refreshWalletExtras()};
+ window.addEventListener("load",()=>setTimeout(refreshWalletExtras,250));
+})();
+</script>
+
 </body></html>
