@@ -75,4 +75,44 @@ async function logout(){await Mersal.logout();location.reload()}Mersal.session()
 })();
 </script>
 
+
+<script>
+(function(){
+ const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+ const safeLogo=u=>/^https?:\/\//i.test(String(u||""))?String(u):"";
+ let panel=null;
+ async function loadProviders(){
+  if(!document.getElementById("app")||document.getElementById("app").classList.contains("hidden"))return;
+  let d;try{d=await Mersal.api("dashboard")}catch(e){return}
+  if(!panel){
+   panel=document.createElement("section");panel.id="adminProviderCenter";panel.className="card";panel.style.marginTop="18px";
+   panel.innerHTML='<div class="section-title"><h2>مركز مزودي الدفع والتحويل</h2><button type="button" id="providerNew">إضافة مزود</button></div><p class="muted">أدخل بيانات الاعتماد داخل هذا النموذج؛ تُحفظ الأسرار في Supabase Vault ولا تُعرض مرة أخرى في لوحة الإدارة.</p><div id="providerCards" class="grid"></div><div id="providerForm" class="card hidden" style="margin-top:16px"><h3>إعداد مزود</h3><div class="grid"><div><label>معرّف المزود</label><input id="providerId" placeholder="custom_payments"></div><div><label>التصنيف</label><select id="providerCategory"><option value="payments">تحصيل وشحن</option><option value="payouts">سحب وتحويل</option></select></div><div><label>الاسم الظاهر</label><input id="providerDisplayName" placeholder="اسم وسيلة الدفع"></div><div><label>اسم الشركة المزودة</label><input id="providerName" placeholder="Provider name"></div><div><label>البيئة</label><select id="providerEnvironment"><option value="sandbox">اختبار</option><option value="production">إنتاج</option></select></div><div><label>رابط الشعار</label><input id="providerLogo" placeholder="https://..."></div><div><label>عنوان API الأساسي</label><input id="providerApiBase" placeholder="https://..."></div><div><label>عنوان Webhook</label><input id="providerWebhook" placeholder="https://..."></div></div><label>بيانات الاعتماد السرية بصيغة JSON</label><textarea id="providerSecret" rows="4" autocomplete="off" placeholder=\'{"merchant_id":"...","api_key":"..."}\'></textarea><label><input type="checkbox" id="providerEnabled"> تفعيل المزود بعد حفظ الإعدادات</label><div class="actions"><button type="button" id="providerSave">حفظ آمن</button><button type="button" class="secondary" id="providerCancel">إغلاق</button></div><div id="providerMsg" class="notice hidden"></div></div>';
+   const target=document.getElementById("adminWalletCenter")||document.getElementById("app");target.parentElement?.insertBefore(panel,target.nextSibling);
+   document.getElementById("providerNew").onclick=()=>{document.getElementById("providerForm").classList.remove("hidden");document.getElementById("providerId").value="";document.getElementById("providerDisplayName").value="";document.getElementById("providerName").value="";document.getElementById("providerSecret").value="";};
+   document.getElementById("providerCancel").onclick=()=>document.getElementById("providerForm").classList.add("hidden");
+   document.getElementById("providerSave").onclick=saveProvider;
+  }
+  const cards=document.getElementById("providerCards"),rows=d.admin_payment_methods||[];
+  cards.innerHTML=rows.length?rows.map(p=>'<div class="item"><strong>'+esc(p.display_name)+' · '+esc(p.category)+'</strong><small>'+esc(p.id)+' · '+esc(p.environment)+' · '+esc(p.connection_status)+'</small><p>'+(p.is_enabled?"مفعّل":"متوقف")+(p.auto_payout_enabled?" · السحب الآلي مفعّل":"")+'</p><button type="button" class="secondary" data-edit-provider="'+esc(p.id)+'">تعديل الإعدادات</button>'+(p.category==="payouts"?'<button type="button" class="secondary" data-auto-provider="'+esc(p.id)+'" '+(p.connection_status!=="connected"||p.environment!=="production"?"disabled":"")+'>'+(p.auto_payout_enabled?"إيقاف السحب الآلي":"تفعيل السحب الآلي")+'</button>':"")+'</div>').join(""):'<div class="empty">لا توجد مزودات مسجلة.</div>';
+  cards.querySelectorAll("[data-edit-provider]").forEach(b=>b.onclick=()=>{const p=rows.find(x=>x.id===b.dataset.editProvider);if(!p)return;document.getElementById("providerForm").classList.remove("hidden");document.getElementById("providerId").value=p.id;document.getElementById("providerCategory").value=p.category;document.getElementById("providerDisplayName").value=p.display_name;document.getElementById("providerName").value=p.provider_name;document.getElementById("providerEnvironment").value=p.environment;document.getElementById("providerLogo").value=p.public_config?.logo_url||"";document.getElementById("providerApiBase").value=p.public_config?.api_base_url||"";document.getElementById("providerWebhook").value=p.public_config?.webhook_url||"";document.getElementById("providerEnabled").checked=p.is_enabled;document.getElementById("providerSecret").value="";});
+  cards.querySelectorAll("[data-auto-provider]").forEach(b=>b.onclick=async()=>{try{const p=rows.find(x=>x.id===b.dataset.autoProvider);await Mersal.api("admin.set_provider_auto_payout",{provider_id:p.id,enabled:!p.auto_payout_enabled});await loadProviders()}catch(e){const box=document.getElementById("providerMsg");box.textContent=e.message;box.classList.remove("hidden");box.classList.add("error")}});
+ }
+ async function saveProvider(){
+  const box=document.getElementById("providerMsg");
+  try{
+   const id=document.getElementById("providerId").value.trim(),display_name=document.getElementById("providerDisplayName").value.trim(),provider_name=document.getElementById("providerName").value.trim();
+   if(!id||!display_name||!provider_name)throw new Error("أكمل المعرّف والاسم الظاهر واسم المزود");
+   const payload={id,category:document.getElementById("providerCategory").value,display_name,provider_name,
+    environment:document.getElementById("providerEnvironment").value,logo_url:document.getElementById("providerLogo").value.trim(),
+    api_base_url:document.getElementById("providerApiBase").value.trim(),webhook_url:document.getElementById("providerWebhook").value.trim(),
+    secret_json:document.getElementById("providerSecret").value.trim()||null,enabled:document.getElementById("providerEnabled").checked};
+   await Mersal.api("admin.save_provider",payload);document.getElementById("providerSecret").value="";
+   box.textContent="تم حفظ إعدادات المزود بأمان. يلزم اختبار الاتصال الفعلي قبل تفعيل السحب الآلي.";box.classList.remove("hidden","error");await loadProviders();
+  }catch(e){box.textContent=e.message;box.classList.remove("hidden");box.classList.add("error")}
+ }
+ const original=window.refresh;if(typeof original==="function")window.refresh=async function(){await original();await loadProviders()};
+ window.addEventListener("load",()=>setTimeout(loadProviders,450));
+})();
+</script>
+
 </body></html>
