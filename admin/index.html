@@ -65,7 +65,7 @@ async function logout(){await Mersal.logout();location.reload()}Mersal.session()
   try{if(!user_id||!(amount>0)||reason.length<5)throw new Error("اختر مستخدماً وأدخل مبلغاً وسبباً واضحاً");const result=await Mersal.api("admin.wallet.adjust",{user_id,amount,direction,reason,idempotency_key:crypto.randomUUID()});box.textContent="تم تسجيل التعديل المالي بنجاح.";box.classList.remove("hidden","error");document.getElementById("adminWalletAmount").value="";await loadWalletPanel();}catch(e){box.textContent=e.message;box.classList.remove("hidden");box.classList.add("error")}
  }
  async function reverseWallet(transaction_id){
-  const reason=prompt("اكتب سبب عكس القيد (سيُسجل في سجل التدقيق):");if(!reason||reason.trim().length<5)return;
+  const reason=document.getElementById("adminWalletReason").value.trim();if(reason.length<5){const box=document.getElementById("adminWalletMsg");box.textContent="اكتب سبب عكس القيد في حقل السبب أعلاه.";box.classList.remove("hidden");box.classList.add("error");return;}
   const box=document.getElementById("adminWalletMsg");
   try{await Mersal.api("admin.wallet.reverse",{transaction_id,reason:reason.trim(),idempotency_key:crypto.randomUUID()});box.textContent="تم عكس القيد وتسجيل الحركة العكسية.";box.classList.remove("hidden","error");await loadWalletPanel();}catch(e){box.textContent=e.message;box.classList.remove("hidden");box.classList.add("error")}
  }
