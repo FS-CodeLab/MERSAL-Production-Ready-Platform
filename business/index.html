@@ -67,4 +67,32 @@ window.withdraw=async function(){
 };
 </script>
 
+
+<script>
+(function(){
+ const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+ window.transfer=async function(){
+  const phone=document.getElementById("transferPhone")?.value.trim();
+  const amount=Number(document.getElementById("transferAmount")?.value);
+  const note=document.getElementById("transferNote")?.value.trim()||"";
+  const msgBox=document.getElementById("transferMsg");
+  try{
+   if(!phone||!(amount>0))throw new Error("أدخل رقم جوال المستلم ومبلغاً صحيحاً");
+   const recipient=await Mersal.api("wallet.lookup_recipient",{phone});
+   let panel=document.getElementById("walletTransferConfirm");
+   if(!panel){panel=document.createElement("div");panel.id="walletTransferConfirm";panel.className="card";panel.style.marginTop="12px";document.getElementById("wallet")?.appendChild(panel);}
+   panel.innerHTML='<strong>تأكيد بيانات المستلم</strong><p>سيتم التحويل إلى: <b>'+esc(recipient.full_name)+'</b></p><p class="muted">'+esc(phone)+' · '+esc(amount)+' ₪</p><button type="button" id="walletTransferConfirmBtn">تأكيد التحويل</button><button type="button" class="secondary" id="walletTransferCancelBtn">إلغاء</button><div id="walletTransferConfirmMsg" class="notice hidden"></div>';
+   panel.classList.remove("hidden");
+   document.getElementById("walletTransferCancelBtn").onclick=()=>panel.classList.add("hidden");
+   document.getElementById("walletTransferConfirmBtn").onclick=async()=>{
+    const b=document.getElementById("walletTransferConfirmBtn"),m=document.getElementById("walletTransferConfirmMsg");b.disabled=true;
+    try{await Mersal.api("wallet.transfer",{phone,amount,note,expected_recipient_id:recipient.user_id,idempotency_key:crypto.randomUUID()});m.textContent="تم تنفيذ التحويل وتسجيله في سجل المحافظ.";m.classList.remove("hidden","error");panel.classList.add("hidden");if(typeof refresh==="function")await refresh();}
+    catch(e){m.textContent=e.message;m.classList.remove("hidden");m.classList.add("error");}
+    finally{b.disabled=false;}
+   };
+  }catch(e){msgBox.textContent=e.message;msgBox.classList.remove("hidden");msgBox.classList.add("error");}
+ };
+})();
+</script>
+
 </body></html>
