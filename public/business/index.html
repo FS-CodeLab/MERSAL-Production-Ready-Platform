@@ -1,0 +1,70 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#FAF9F6"><title>مِرسال | بوابة المنشأة</title><link rel="stylesheet" href="../shared/style.css"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="../shared/config.js"></script><script src="../shared/client.js"></script><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet"></head><body><header><div class="brand">مِرسال<small>طريقك الأسرع للوصول</small></div><span class="pill">بوابة المطعم والمتجر</span></header><main><section id="login" class="card login"><div class="intro"><h1>منشأتك أقرب لزبائنها</h1><p>أدر طلباتك ومبيعاتك ومستحقاتك من مكان واحد.</p></div><label>رقم الجوال</label><input id="phone" type="tel" placeholder="رقم الجوال المسجل"><label>كلمة المرور</label><input id="password" type="password" placeholder="كلمة المرور"><button id="loginBtn" onclick="login()">دخول المنشأة</button><div id="loginMsg" class="notice hidden"></div></section><section id="app" class="hidden"><div class="intro"><span class="pill">بوابة الشريك التجاري</span><h1 id="hello">مرحباً بشريك مِرسال</h1><p>طلبات منشأتك ومتابعة تجهيزها ومستحقاتها.</p></div><nav class="tabs"><a href="#home">الرئيسية</a><a href="#orders">الطلبات</a><a href="#products">المنتجات</a><a href="#wallet">المحفظة</a><a href="#account">المنشأة</a></nav><div id="alert" class="notice hidden"></div><section id="home"><div class="grid"><div class="card"><span class="muted">رصيد المحفظة</span><div class="metric" id="balance">—</div></div><div class="card"><span class="muted">الطلبات الواردة</span><div class="metric" id="orderCount">—</div></div><div class="card"><span class="muted">حالة اعتماد المنشأة</span><div class="metric" id="status" style="font-size:19px">—</div></div></div></section><section id="orders"><div class="section-title"><h2>طلبات المنشأة</h2><button class="secondary" onclick="refresh()">تحديث</button></div><div id="ordersList" class="list"></div><p class="muted">إدارة قبول الطلب وتجهيزه وربطه بالكابتن ستتم من خلال العمليات المصرح بها في الخادم.</p></section><section id="products"><div class="section-title"><h2>إدارة المنتجات</h2></div><div class="card"><label>اسم المنتج</label><input id="productName" placeholder="اسم المنتج"><label>التصنيف</label><input id="productCategory" placeholder="مثلاً: وجبات / مشروبات / حلويات"><label>الوصف</label><textarea id="productDescription" placeholder="وصف المنتج"></textarea><label>السعر بالشيكل</label><input id="productPrice" type="number" min="0.01" step="0.01"><button onclick="saveProduct()">إضافة المنتج</button><div id="productMsg" class="notice hidden"></div></div><div id="productsList" class="list"></div></section><section id="wallet"><div class="section-title"><h2>المستحقات والحركات المالية</h2></div><div id="txList" class="list"></div><div class="card"><h3>السحب المالي</h3><p>تُعرض مستحقات المنشأة الفعلية فقط. السحب الخارجي يحتاج وسيلة دفع موثقة واعتماد عملية التسوية.</p><div class="card" style="margin-top:15px"><h3>تحويل داخلي</h3><label>رقم جوال المستلم</label><input id="transferPhone" type="tel" placeholder="+97059XXXXXXX"><label>المبلغ بالشيكل</label><input id="transferAmount" type="number" min="0.01" step="0.01"><button onclick="transfer()">تنفيذ التحويل</button><div id="transferMsg" class="notice hidden"></div></div><div class="card" style="margin-top:15px"><h3>طلب سحب الأرباح</h3><label>المبلغ</label><input id="withdrawAmount" type="number" min="0.01" step="0.01"><label>وسيلة الاستلام</label><select id="withdrawProvider"><option value="">اختر الوسيلة</option><option>Jawwal Pay</option><option>PalPay</option><option>حول باي</option></select><label>رقم المحفظة أو الحساب</label><input id="withdrawDestination" placeholder="بيانات الاستلام"><button onclick="withdraw()">إرسال طلب السحب</button><div id="withdrawMsg" class="notice hidden"></div></div></div></section><section id="account"><div class="card"><h3>بيانات الحساب</h3><p id="profileInfo">—</p><button class="secondary" onclick="logout()">تسجيل الخروج</button></div></section></section></main><footer>مِرسال للنقليات والخدمات اللوجستية</footer><script>
+const $=id=>document.getElementById(id);function msg(id,t,err=false){$(id).textContent=t;$(id).classList.remove("hidden");$(id).classList.toggle("error",err)}function money(v,c="ILS"){return new Intl.NumberFormat("ar",{style:"currency",currency:c}).format(Number(v||0))}
+async function login(){try{$("loginBtn").disabled=true;await Mersal.login($("phone").value,$("password").value);await refresh()}catch(e){msg("loginMsg",e.message,true)}finally{$("loginBtn").disabled=false}}
+async function refresh(){try{const d=await Mersal.api("dashboard");if(!d.roles.includes("business"))throw new Error("هذا الحساب ليس حساب منشأة");$("login").classList.add("hidden");$("app").classList.remove("hidden");$("hello").textContent="أهلاً "+(d.business?.business_name||d.profile.full_name||"بشريكنا");$("balance").textContent=money(d.wallet?.balance,d.wallet?.currency||"ILS");$("orderCount").textContent=d.orders.length;$("status").textContent=d.professional_status||"غير متاح";$("profileInfo").textContent="المسؤول: "+(d.profile.full_name||"—")+"\nالجوال: "+(d.profile.phone||"—")+"\nالمنشأة: "+(d.business?.business_name||"لم تُسجل بيانات المنشأة بعد");$("productsList").innerHTML=d.products.length?d.products.map(p=>'<div class="item"><strong>'+p.name+'</strong><small>'+(p.category||"بدون تصنيف")+" · "+p.price+" ₪ · "+(p.active?"متاح":"موقوف")+'</small><p>'+(p.description||"")+'</p><button class="secondary" onclick="toggleProduct(\''+p.id+'\','+(!p.active)+')">'+(p.active?"إيقاف المنتج":"تفعيل المنتج")+'</button></div>').join(""):'<div class="empty">لا توجد منتجات مضافة بعد.</div>';$("ordersList").innerHTML=d.orders.length?d.orders.map(o=>'<div class="item"><strong>طلب #'+o.id.slice(0,8)+'</strong><small>الحالة: '+o.status+' · '+new Date(o.created_at).toLocaleString("ar")+'</small><p>الإجمالي: '+money(o.total)+'</p></div>').join(""):'<div class="empty">لا توجد طلبات واردة حالياً.</div>';$("txList").innerHTML=d.transactions.length?d.transactions.map(t=>'<div class="item"><strong>'+(t.kind||"حركة مالية")+'</strong><small>'+new Date(t.created_at).toLocaleString("ar")+'</small><p>'+t.direction+' · '+money(t.amount)+'</p></div>').join(""):'<div class="empty">لا توجد حركات مالية حتى الآن.</div>'}catch(e){if(await Mersal.session())msg("alert",e.message,true)}}
+async function saveProduct(){
+ try{
+  const name=$("productName").value.trim(),price=Number($("productPrice").value);
+  if(!name||!(price>0))throw new Error("أدخل اسم المنتج وسعراً صحيحاً");
+  await Mersal.api("business.save_product",{name,price,category:$("productCategory").value.trim(),description:$("productDescription").value.trim(),active:true});
+  msg("productMsg","تم حفظ المنتج في قاعدة البيانات.");
+  $("productName").value="";$("productCategory").value="";$("productDescription").value="";$("productPrice").value="";
+  await refresh();
+ }catch(e){msg("productMsg",e.message,true)}
+}
+async function toggleProduct(id,active){try{await Mersal.api("business.set_product_status",{id,active});await refresh()}catch(e){msg("alert",e.message,true)}}
+async function transfer(){try{const phone=$("transferPhone").value.trim(),amount=Number($("transferAmount").value);if(!phone||!Number.isFinite(amount)||amount<=0)throw new Error("أدخل رقم المستلم ومبلغاً صحيحاً");await Mersal.api("wallet.transfer",{phone,amount});msg("transferMsg","تم تنفيذ التحويل بنجاح.");await refresh()}catch(e){msg("transferMsg",e.message,true)}}
+async function withdraw(){try{const amount=Number($("withdrawAmount").value),provider=$("withdrawProvider").value,destination=$("withdrawDestination").value.trim();if(!(amount>0)||!provider||!destination)throw new Error("أكمل بيانات السحب");await Mersal.api("professional.request_withdrawal",{amount,provider,destination});msg("withdrawMsg","تم تسجيل طلب السحب وحجز المبلغ من رصيدك لحين المراجعة.");await refresh()}catch(e){msg("withdrawMsg",e.message,true)}}
+async function logout(){await Mersal.logout();location.reload()}Mersal.session().then(s=>s&&refresh());
+</script><script src="../shared/portal-ops.js"></script>
+
+<script>
+(function(){
+ const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+ const safeLogo=u=>/^https?:\/\//i.test(String(u||""))?String(u):"";
+ function panel(){
+  let p=document.getElementById("walletV4Panel"); if(p)return p;
+  p=document.createElement("div");p.id="walletV4Panel";p.className="card";p.style.marginTop="15px";
+  p.innerHTML='<h3>شحن المحفظة والأرباح اليومية</h3><p class="muted">اختر مزود الدفع المتاح، ثم أدخل المبلغ. تظهر الأرباح من الحركات المالية المسجلة فعلياً.</p><div id="walletProviderButtons" class="grid"></div><div id="walletTopupForm" class="hidden"><label>المبلغ بالشيكل</label><input id="walletTopupAmount" type="number" min="1" step="0.01" placeholder="المبلغ"><button id="walletTopupSubmit" type="button">تأكيد طلب الشحن</button><div id="walletTopupMsg" class="notice hidden"></div></div><h3 style="margin-top:18px">الأرباح اليومية</h3><div id="walletDailyEarnings" class="list"></div>';
+  const tx=document.getElementById("txList"); if(tx&&tx.parentElement)tx.parentElement.appendChild(p); else document.getElementById("wallet")?.appendChild(p);
+  return p;
+ }
+ async function refreshWalletExtras(){
+  if(!await Mersal.session())return;
+  let d;try{d=await Mersal.api("dashboard")}catch(e){return}
+  const p=panel(),buttons=p.querySelector("#walletProviderButtons"),form=p.querySelector("#walletTopupForm"),amount=p.querySelector("#walletTopupAmount"),submit=p.querySelector("#walletTopupSubmit"),msgBox=p.querySelector("#walletTopupMsg");
+  const providers=d.payment_methods||[];const payouts=d.payout_providers||[];const payoutSelect=document.getElementById("withdrawProvider");if(payoutSelect){payoutSelect.innerHTML='<option value="">اختر وسيلة الاستلام</option>'+payouts.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+(x.auto_payout_enabled?" · سحب تلقائي":" · يتطلب معالجة")+"</option>").join("");}
+  buttons.innerHTML="";
+  if(!providers.length){buttons.innerHTML='<div class="empty">لا توجد وسائل شحن مفعلة حالياً. ستظهر هنا بعد تفعيلها من لوحة الإدارة.</div>';}
+  providers.forEach(provider=>{
+   const b=document.createElement("button");b.type="button";b.className="secondary";b.style.display="flex";b.style.alignItems="center";b.style.gap="10px";
+   const logo=safeLogo(provider.logo_path);
+   b.innerHTML=(logo?'<img src="'+esc(logo)+'" alt="" style="width:34px;height:34px;object-fit:contain;background:#fff;border-radius:8px;padding:3px">':'<span style="width:34px;height:34px;display:grid;place-items:center;background:#f3eee2;border-radius:8px">₪</span>')+'<span>شحن عبر '+esc(provider.name)+'</span>';
+   b.addEventListener("click",()=>{form.classList.remove("hidden");form.dataset.providerId=provider.id;msgBox.classList.add("hidden");amount.focus()});buttons.appendChild(b);
+  });
+  submit.onclick=async()=>{try{const value=Number(amount.value);if(!(value>=1))throw new Error("أدخل مبلغاً صحيحاً");submit.disabled=true;const result=await Mersal.api("wallet.topup",{provider_id:form.dataset.providerId,amount:value,idempotency_key:crypto.randomUUID()});msgBox.textContent=result?.status==="pending"?"تم إنشاء طلب الشحن. سيكتمل بعد استجابة مزود الدفع والتحقق منها.":"تم إرسال طلب الشحن.";msgBox.classList.remove("hidden","error");amount.value="";}catch(e){msgBox.textContent=e.message;msgBox.classList.remove("hidden");msgBox.classList.add("error")}finally{submit.disabled=false}};
+  const daily=p.querySelector("#walletDailyEarnings");const rows=d.daily_earnings||[];
+  daily.innerHTML=rows.length?rows.map(x=>'<div class="item"><strong>'+esc(x.earning_day)+'</strong><p>'+esc(money(x.gross_earnings,x.currency||"ILS"))+' · '+esc(x.earning_transactions)+' حركة</p></div>').join(""):'<div class="empty">لا توجد أرباح مسجلة حتى الآن.</div>';
+ }
+ const base=window.refresh;
+ if(typeof base==="function")window.refresh=async function(){await base();await refreshWalletExtras()};
+ window.addEventListener("load",()=>setTimeout(refreshWalletExtras,250));
+})();
+</script>
+
+
+<script>
+window.withdraw=async function(){
+ try{
+  const amount=Number(document.getElementById("withdrawAmount").value);
+  const provider_id=document.getElementById("withdrawProvider").value;
+  const destination=document.getElementById("withdrawDestination").value.trim();
+  if(!(amount>0)||!provider_id||!destination)throw new Error("أكمل مبلغ السحب ومزود الدفع وبيانات الاستلام");
+  const result=await Mersal.api("wallet.withdrawal",{amount,provider_id,destination,idempotency_key:crypto.randomUUID()});
+  const box=document.getElementById("withdrawMsg");box.textContent=result?.auto_approved?"تم قبول طلب السحب تلقائياً، وهو بانتظار تنفيذ مزود الدفع والتحقق من العملية.":"تم تسجيل طلب السحب وحجز المبلغ لحين تفعيل السحب الآلي أو معالجته.";
+  box.classList.remove("hidden","error");await refresh();
+ }catch(e){const box=document.getElementById("withdrawMsg");box.textContent=e.message;box.classList.remove("hidden");box.classList.add("error")}
+};
+</script>
+
+</body></html>
