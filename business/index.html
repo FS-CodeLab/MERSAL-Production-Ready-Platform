@@ -33,7 +33,7 @@ async function logout(){await Mersal.logout();location.reload()}Mersal.session()
   if(!await Mersal.session())return;
   let d;try{d=await Mersal.api("dashboard")}catch(e){return}
   const p=panel(),buttons=p.querySelector("#walletProviderButtons"),form=p.querySelector("#walletTopupForm"),amount=p.querySelector("#walletTopupAmount"),submit=p.querySelector("#walletTopupSubmit"),msgBox=p.querySelector("#walletTopupMsg");
-  const providers=d.payment_methods||[];
+  const providers=d.payment_methods||[];const payouts=d.payout_providers||[];const payoutSelect=document.getElementById("withdrawProvider");if(payoutSelect){payoutSelect.innerHTML='<option value="">اختر وسيلة الاستلام</option>'+payouts.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+(x.auto_payout_enabled?" · سحب تلقائي":" · يتطلب معالجة")+"</option>").join("");}
   buttons.innerHTML="";
   if(!providers.length){buttons.innerHTML='<div class="empty">لا توجد وسائل شحن مفعلة حالياً. ستظهر هنا بعد تفعيلها من لوحة الإدارة.</div>';}
   providers.forEach(provider=>{
@@ -50,6 +50,21 @@ async function logout(){await Mersal.logout();location.reload()}Mersal.session()
  if(typeof base==="function")window.refresh=async function(){await base();await refreshWalletExtras()};
  window.addEventListener("load",()=>setTimeout(refreshWalletExtras,250));
 })();
+</script>
+
+
+<script>
+window.withdraw=async function(){
+ try{
+  const amount=Number(document.getElementById("withdrawAmount").value);
+  const provider_id=document.getElementById("withdrawProvider").value;
+  const destination=document.getElementById("withdrawDestination").value.trim();
+  if(!(amount>0)||!provider_id||!destination)throw new Error("أكمل مبلغ السحب ومزود الدفع وبيانات الاستلام");
+  const result=await Mersal.api("wallet.withdrawal",{amount,provider_id,destination,idempotency_key:crypto.randomUUID()});
+  const box=document.getElementById("withdrawMsg");box.textContent=result?.auto_approved?"تم قبول طلب السحب تلقائياً، وهو بانتظار تنفيذ مزود الدفع والتحقق من العملية.":"تم تسجيل طلب السحب وحجز المبلغ لحين تفعيل السحب الآلي أو معالجته.";
+  box.classList.remove("hidden","error");await refresh();
+ }catch(e){const box=document.getElementById("withdrawMsg");box.textContent=e.message;box.classList.remove("hidden");box.classList.add("error")}
+};
 </script>
 
 </body></html>
