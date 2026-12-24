@@ -19,6 +19,19 @@
     const r=await fetch(c.API_URL,{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+session.access_token},body:JSON.stringify({action,...payload})});
     const j=await r.json().catch(()=>({error:"استجابة غير صالحة من الخادم"}));
     if(!r.ok||j.error)throw new Error(j.error||"تعذر تنفيذ العملية");
+    // Keep each signed-in account in its own portal; the API remains the authority for roles and data.
+    if(action==="dashboard"&&Array.isArray(j.data?.roles)){
+      const roles=j.data.roles;
+      const target=roles.includes("admin")||roles.includes("employee")?"admin":
+        roles.includes("captain")?"captain":
+        roles.includes("business")?"business":
+        roles.includes("citizen")?"citizen":null;
+      const current=location.pathname.split("/").filter(Boolean)[0]||"";
+      if(target&&["citizen","captain","business","admin"].includes(current)&&current!==target){
+        location.replace("/"+target+"/index.html");
+        throw new Error("جارٍ نقلك إلى بوابة حسابك الصحيحة…");
+      }
+    }
     return j.data;
   }
   window.Mersal={db,api,normalizePhone,
