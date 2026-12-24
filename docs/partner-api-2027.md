@@ -1,7 +1,7 @@
 # MERSAL Partner API — 2027
 
 ## Overview
-Approved Mersal partner stores can create delivery orders from their own checkout and query order status. API credentials are issued by Mersal Admin and are shown once only.
+Approved Mersal partner stores can create delivery orders from their own checkout and query order status. The admin approves the contract; the merchant then generates the API key from the Mersal business portal. The raw key is shown once only.
 
 **Base URL**
 `https://gfuszjaetqnvytfcwkmu.supabase.co/functions/v1/mersal-partner-api`
@@ -44,4 +44,4 @@ Successful responses include `id`, `order_number`, `status`, `total`, `delivery_
 - HTTP 401: missing/invalid key. HTTP 403: integration not approved or scope denied. HTTP 429: rate limit exceeded.
 - Orders are dispatched to active, approved captains assigned to the partner merchant's delivery zone. If no captain is assigned, the order is created with `dispatch_status=no_captains` for admin follow-up.
 - Payment collection is not processed by this API. Payment-provider settlement must use the separately approved payment integration.
-- Rotate or revoke keys through Mersal support/admin; never share credentials with customers.
+- A merchant can rotate its key from the Mersal business portal (the previous key is revoked). Admin can revoke any active key. Never share credentials with customers.
