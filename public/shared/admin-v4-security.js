@@ -191,15 +191,16 @@
   async function openSupport(id,title){
     currentConversation=id;$("v4SupportTitle").textContent=title;
     try{
-      const rows=await Mersal.v4.supportMessages(id);
-      $("v4SupportMessages").innerHTML=rows.map(m=>`<div class="v4-card"><div>${esc(m.body)}</div><div class="v4-muted">${new Date(m.created_at).toLocaleString("ar")}</div></div>`).join("")||'<div class="v4-muted">لا توجد رسائل بعد.</div>';
+      const rows=await Mersal.v4.supportMessages(id),rendered=[];
+      for(const m of rows){let links="";for(const a of (Array.isArray(m.attachments)?m.attachments:[])){try{const {data,error}=await Mersal.db.storage.from("support-attachments").createSignedUrl(a.path,3600);if(!error)links+='<p><a href="'+esc(data.signedUrl)+'" target="_blank" rel="noopener">'+esc(a.name||"مرفق")+'</a></p>';}catch(_){}}rendered.push(`<div class="v4-card"><div>${esc(m.body)}</div>${links}<div class="v4-muted">${new Date(m.created_at).toLocaleString("ar")}</div></div>`);}
+      $("v4SupportMessages").innerHTML=rendered.join("")||'<div class="v4-muted">لا توجد رسائل بعد.</div>';
       await loadSupport();
     }catch(e){status("v4SupportMsg","تعذر تحميل الرسائل: "+e.message,true);}
   }
   async function sendSupport(){
     if(!currentConversation)return status("v4SupportMsg","اختر محادثة أولاً.",true);
-    const body=$("v4SupportReply").value.trim();if(!body)return;
-    try{await Mersal.v4.supportSend(currentConversation,body);$("v4SupportReply").value="";await openSupport(currentConversation,$("v4SupportTitle").textContent);}
+    const body=$("v4SupportReply").value.trim(),files=[...($("v4SupportFiles").files||[])];if(!body&&!files.length)return;
+    try{const attachments=[];for(const file of files)attachments.push(await Mersal.v4.supportUpload(currentConversation,file));await Mersal.v4.supportSend(currentConversation,body||"تم إرسال مرفق.",attachments);$("v4SupportReply").value="";$("v4SupportFiles").value="";await openSupport(currentConversation,$("v4SupportTitle").textContent);}
     catch(e){status("v4SupportMsg","تعذر إرسال الرسالة: "+e.message,true);}
   }
   async function closeSupport(){
