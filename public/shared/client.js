@@ -79,6 +79,7 @@
     async submitTopup(providerId,amount,reference,receiptPath,idempotencyKey=crypto.randomUUID()){
       return this.rpc("submit_wallet_topup_request",{p_provider_id:providerId,p_amount:Number(amount),p_idempotency_key:idempotencyKey,p_provider_reference:String(reference||"").trim(),p_receipt_path:receiptPath});
     },
+    async recordReceiptAttempt(source,reference){return this.rpc("record_receipt_verification_attempt",{p_source:source,p_reference:String(reference||"").trim()});},
     async checkReceiptReference(reference){return this.rpc("check_receipt_reference",{p_reference:String(reference||"").trim()});},
     async submitIdentity(identityType,identityNumber){return this.rpc("submit_identity",{p_identity_type:identityType,p_identity_number:String(identityNumber||"").trim()});},
     async requestIdentityChange(identityType,identityNumber,reason){return this.rpc("request_identity_change",{p_identity_type:identityType,p_identity_number:String(identityNumber||"").trim(),p_reason:reason});},
