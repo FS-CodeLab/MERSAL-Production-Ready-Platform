@@ -40,6 +40,7 @@
       "admin.wallet.adjust":()=>callRpc("admin_adjust_wallet",{p_user_id:payload.user_id,p_amount:Number(payload.amount),p_direction:payload.direction,p_reason:payload.reason,p_idempotency_key:payload.idempotency_key||crypto.randomUUID()}),
       "admin.wallet.reverse":()=>callRpc("admin_reverse_wallet_transaction",{p_transaction_id:payload.transaction_id,p_reason:payload.reason,p_idempotency_key:payload.idempotency_key||crypto.randomUUID()}),
       "admin.wallet.transactions":()=>callRpc("admin_list_wallet_transactions",{p_limit:150}),
+      "admin.assign_captain":()=>callRpc("admin_assign_captain",{p_order_id:payload.order_id,p_captain_id:payload.captain_id}),
       "admin.dispatch_order":()=>callRpc("admin_dispatch_order",{p_order_id:payload.order_id,p_mode:payload.mode,p_limit:payload.limit??null,p_zone_ids:payload.zone_ids||[],p_captain_ids:payload.captain_ids||[]}),
       "admin.assign_captain_zones":()=>callRpc("admin_set_captain_zones",{p_captain_id:payload.captain_id,p_zone_ids:payload.zone_ids||[]}),
       "admin.set_provider_auto_payout":()=>callRpc("admin_set_provider_auto_payout",{p_provider_id:payload.provider_id,p_enabled:payload.enabled===true}),
