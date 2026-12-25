@@ -97,6 +97,8 @@
     async clearCaptainLocation(){return this.rpc("captain_clear_live_location",{});},
     async dispatchCandidates(){return this.rpc("admin_list_dispatch_candidates",{});},
     async systemHealth(){return this.rpc("admin_system_health",{});},
+    async productsForMarkup(){return this.rpc("admin_list_products_for_markup",{});},
+    async setProductMarkup(productId,markup,reason){return this.rpc("admin_set_product_markup",{p_product_id:productId,p_markup:markup,p_reason:reason});},
     async setEmployeeRole(userId,approved,reason){return this.rpc("admin_assign_employee_role",{p_user_id:userId,p_approved:approved===true,p_reason:reason});},
     async adminPermissions(userId){return this.rpc("admin_list_user_permissions",{p_user_id:userId});},
     async setPermission(userId,permissionKey,effect,reason){return this.rpc("admin_set_user_permission",{p_user_id:userId,p_permission_key:permissionKey,p_effect:effect,p_reason:reason});},
