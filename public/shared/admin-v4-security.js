@@ -60,7 +60,7 @@
       <div id="v4SupportMsg" class="notice hidden"></div></div></div>`);
     addPanel("v4Dispatch","مركز التوزيع الذكي",`
       <div class="v4-grid">
-        <div><label>الطلب المعلّق</label><select id="v4DispatchOrder"><option value="">تحميل الطلبات...</option></select></div>
+        <div><label>الطلب الجاهز للاستلام</label><select id="v4DispatchOrder"><option value="">تحميل الطلبات...</option></select></div>
         <div><label>طريقة الإرسال</label><select id="v4DispatchMode"><option value="all">جميع الكباتن المتاحين</option><option value="limited">عدد محدد</option><option value="zones">مناطق محددة</option><option value="manual">اختيار كباتن يدوياً</option></select></div>
         <div id="v4DispatchLimitWrap" style="display:none"><label>عدد الكباتن</label><input id="v4DispatchLimit" type="number" min="1" max="100" value="10"></div>
       </div>
@@ -260,7 +260,7 @@
   }
   async function loadDispatch(){
     try{
-      const d=await Mersal.api("dashboard"),orders=(d.orders||[]).filter(o=>o.status==="pending");
+      const d=await Mersal.api("dashboard"),orders=(d.orders||[]).filter(o=>o.status==="ready_for_pickup");
       $("v4DispatchOrder").innerHTML='<option value="">اختر طلباً معلّقاً</option>'+orders.map(o=>'<option value="'+esc(o.id)+'">#'+esc(o.order_number||String(o.id).slice(0,8))+' · '+esc(o.total||"")+' ₪ · '+esc(o.merchant_name||o.merchant?.name||"منشأة")+'</option>').join("");
       const [zones,captains]=await Promise.all([
         Mersal.db.from("delivery_zones").select("id,name").eq("is_active",true).order("name"),
