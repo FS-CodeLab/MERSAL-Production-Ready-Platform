@@ -55,8 +55,8 @@
  async function changeStatus(id,status){
   let reason="";
   if(status==="rejected"){const result=await askDecision("رفض الطلب","سيتم تسجيل سبب الرفض وإشعار الأطراف.",true);if(!result.confirmed)return;reason=result.reason;}
-  if(status==="delivered"){const result=await askDecision("تأكيد التسليم","أؤكد أنني استلمت كامل المبلغ النقدي من العميل وأن الطلب سُلّم؟",false);if(!result.confirmed)return;}
-  try{await Mersal.api("professional.update_order_status",{order_id:id,status,reason,cash_collected_confirmed:status==="delivered"});await load()}
+  if(status==="delivered"){const result=await askDecision("تأكيد التسليم","هل تم تسليم الطلب للعميل بنجاح، واستلام المبلغ إذا كان الدفع نقدياً؟",false);if(!result.confirmed)return;}
+  try{await Mersal.api("professional.update_order_status",{order_id:id,status,reason,cash_collected_confirmed:false});await load()}
   catch(e){toast(e.message||"تعذر تحديث حالة الطلب",true)}
  }
  document.addEventListener("click",async e=>{
