@@ -3,6 +3,7 @@
   let snapshot = null;
   let cart = new Map();
   const money = v => new Intl.NumberFormat("ar-PS",{style:"currency",currency:"ILS"}).format(Number(v||0));
+  const friendlyError=e=>{const m=String(e?.message||e||"");const map={insufficient_wallet_balance:"رصيد محفظتك المتاح لا يكفي لإتمام الطلب. اشحن المحفظة أو قلل قيمة السلة.",wallet_unavailable:"المحفظة غير متاحة حالياً.",merchant_unavailable:"المنشأة غير متاحة لاستقبال الطلب.",delivery_zone_unavailable:"منطقة التوصيل غير متاحة حالياً.",product_unavailable:"أحد المنتجات لم يعد متاحاً.",insufficient_product_stock:"الكمية المطلوبة غير متوفرة.",duplicate_product_in_checkout:"يوجد منتج مكرر في السلة.",invalid_status_transition:"لا يمكن إلغاء الطلب بعد قبول المنشأة.",not_authorized:"لا تملك صلاحية تنفيذ هذا الإجراء."};return map[m]||m||"حدث خطأ غير متوقع.";};
   const esc = s => String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   function ensureUI(){
     if($("mersalMarketTools")) return;
@@ -111,7 +112,7 @@
         const {error}=await Mersal.db.rpc("mersal_update_order_status",{p_order_id:orderId,p_status:"cancelled",p_note:reason.trim()});
         if(error)throw error;
         close();const msg=$("marketMessage");msg.textContent="تم إلغاء الطلب وتحرير المبلغ المحجوز في محفظتك.";msg.classList.remove("hidden","error");msg.classList.add("success");await enrich();
-      }catch(e){modal.querySelector("#m27CancelError").textContent=e.message||"تعذر إلغاء الطلب";btn.disabled=false;}
+      }catch(e){modal.querySelector("#m27CancelError").textContent=friendlyError(e)||"تعذر إلغاء الطلب";btn.disabled=false;}
     };
   }
   async function enrich(){
