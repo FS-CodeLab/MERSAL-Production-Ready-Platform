@@ -37,6 +37,7 @@
   };
   load();
  }
+ const base=window.refresh;if(typeof base==="function")window.refresh=async function(){const r=await base.apply(this,arguments);await load();return r;};
  window.addEventListener("DOMContentLoaded",setup);window.addEventListener("load",()=>setTimeout(setup,300));
  document.addEventListener("visibilitychange",()=>{if(document.hidden)stopWatch();else if(sharing)startWatch().catch(e=>say(e.message,true));});
 })();
