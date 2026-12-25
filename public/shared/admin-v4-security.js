@@ -203,6 +203,7 @@
     catch(e){status("v4ReleaseMsg","تعذر إنشاء الإصدار: "+e.message,true);}
   }
 
+  const providerObserver=new MutationObserver(()=>attachProviderPreflight());providerObserver.observe(document.body,{childList:true,subtree:true});
   let permissionUsersLoaded=false;
   function attachProviderPreflight(){
     const save=$("providerSave"),id=$("providerId");
