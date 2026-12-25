@@ -324,7 +324,7 @@
        ["طلبات السحب المعلقة",Number(d.pending_withdrawals||0)],
        ["الكباتن المتاحون",Number(d.available_captains||0)],
        ["اشتراكات الإشعارات",Number(d.push_subscriptions||0)],
-       ["الإشعارات غير المقروءة",Number(d.unread_notifications||0)]
+       ["الإشعارات غير المقروءة",Number(d.unread_notifications||0)],["منتجات منخفضة المخزون",Number(d.low_stock_products||0)]
       ];
       $("v4HealthSummary").innerHTML=cards.map(x=>'<div class="v4-card"><div class="v4-muted">'+esc(x[0])+'</div><strong>'+esc(x[1])+'</strong></div>').join("");
       $("v4HealthProviders").innerHTML=(d.providers||[]).map(p=>'<div class="v4-card"><b>'+esc(p.display_name||p.provider_key)+'</b><div class="v4-muted">'+esc(p.category||"")+' · '+esc(p.environment||"")+'</div><div>'+(p.is_enabled?"مفعّل":"معطّل")+' · '+esc(p.connection_status||"غير معروف")+'</div></div>').join("")||'<div class="v4-muted">لا توجد مزودات مسجلة.</div>';
