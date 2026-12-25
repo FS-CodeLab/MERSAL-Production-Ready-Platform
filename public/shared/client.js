@@ -68,6 +68,7 @@
         throw new Error("جارٍ نقلك إلى بوابة حسابك الصحيحة…");
       }
     }
+    if(action==="dashboard"&&j.data?.wallet){j.data.wallet.available_balance=Math.max(0,Number(j.data.wallet.balance||0)-Number(j.data.wallet.reserved_balance||0));}
     if(action==="dashboard"&&Array.isArray(j.data?.roles)&&j.data.roles.includes("admin")){
       const {data:prices,error:priceError}=await db.from("delivery_prices").select("*").order("created_at",{ascending:false});
       if(!priceError)j.data.delivery_prices=prices||[];
@@ -76,6 +77,7 @@
   }
   const v4={
     async rpc(name,args={}){const {data,error}=await db.rpc(name,args);if(error)throw error;return data;},
+    async createMultiBusinessOrder(orders,idempotencyKey=crypto.randomUUID()){return this.rpc("citizen_create_multi_business_order",{p_orders:orders,p_idempotency_key:idempotencyKey});},
     async submitTopup(providerId,amount,reference,receiptPath,idempotencyKey=crypto.randomUUID()){
       return this.rpc("submit_wallet_topup_request",{p_provider_id:providerId,p_amount:Number(amount),p_idempotency_key:idempotencyKey,p_provider_reference:String(reference||"").trim(),p_receipt_path:receiptPath});
     },
