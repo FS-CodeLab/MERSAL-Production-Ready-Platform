@@ -16,6 +16,41 @@
   async function api(action,payload={}){
     const {data:{session}}=await db.auth.getSession();
     if(!session)throw new Error("يرجى تسجيل الدخول أولاً");
+    const callRpc=async(name,args={})=>{const {data,error}=await db.rpc(name,args);if(error)throw error;return data;};
+    const {data:{user}}=await db.auth.getUser();
+    if(action==="dashboard"&&user){
+      const {data:roleRows}=await db.from("user_roles").select("role,approved").eq("user_id",user.id);
+      if((roleRows||[]).some(r=>r.role==="employee"&&r.approved)){
+        const data=await callRpc("employee_dashboard",{});
+        const current=location.pathname.split("/").filter(Boolean)[0]||"";
+        if(current!=="admin"){location.replace("/admin/index.html");throw new Error("جارٍ نقلك إلى لوحة الإدارة وفق صلاحيات حسابك…");}
+        return data;
+      }
+    }
+    const adminActions={
+      "admin.upsert_delivery_zone":()=>callRpc("admin_upsert_delivery_zone",{p_name:payload.name,p_active:payload.active!==false}),
+      "admin.set_delivery_zone_status":()=>callRpc("admin_set_delivery_zone_status",{p_zone_id:payload.id,p_active:payload.active===true}),
+      "admin.upsert_delivery_price":()=>callRpc("admin_upsert_delivery_price",{p_from_zone:payload.from_zone,p_to_zone:payload.to_zone,p_price:Number(payload.price),p_minimum_fee:Number(payload.minimum_fee),p_included_km:Number(payload.included_km),p_extra_km_rate:Number(payload.extra_km_rate),p_active:payload.active!==false}),
+      "admin.set_delivery_price_status":()=>callRpc("admin_set_delivery_price_status",{p_id:payload.id,p_active:payload.active===true}),
+      "admin.review_application":()=>callRpc("admin_review_professional_application",{p_user_id:payload.user_id||payload.application_id,p_role:payload.role==="business"?"merchant":payload.role,p_approve:payload.approve===true||payload.approved===true,p_reason:payload.reason||null}),
+      "admin.review_topup":()=>callRpc("admin_review_topup",{p_request_id:payload.id||payload.request_id,p_approve:payload.approve===true||payload.approved===true,p_note:payload.note||payload.reason||null}),
+      "admin.review_withdrawal":()=>payload.approve===true||payload.paid===true
+        ?callRpc("admin_complete_withdrawal",{p_request_id:payload.id||payload.request_id,p_provider_reference:payload.provider_reference})
+        :callRpc("admin_review_withdrawal",{p_request_id:payload.id||payload.request_id,p_action:"reject",p_note:payload.note||payload.reason||null}),
+      "admin.wallet.adjust":()=>callRpc("admin_adjust_wallet",{p_user_id:payload.user_id,p_amount:Number(payload.amount),p_direction:payload.direction,p_reason:payload.reason,p_idempotency_key:payload.idempotency_key||crypto.randomUUID()}),
+      "admin.wallet.reverse":()=>callRpc("admin_reverse_wallet_transaction",{p_transaction_id:payload.transaction_id,p_reason:payload.reason,p_idempotency_key:payload.idempotency_key||crypto.randomUUID()}),
+      "admin.wallet.transactions":()=>callRpc("admin_list_wallet_transactions",{p_limit:150}),
+      "admin.dispatch_order":()=>callRpc("admin_dispatch_order",{p_order_id:payload.order_id,p_mode:payload.mode,p_limit:payload.limit??null,p_zone_ids:payload.zone_ids||[],p_captain_ids:payload.captain_ids||[]}),
+      "admin.assign_captain_zones":()=>callRpc("admin_set_captain_zones",{p_captain_id:payload.captain_id,p_zone_ids:payload.zone_ids||[]}),
+      "admin.set_provider_auto_payout":()=>callRpc("admin_set_provider_auto_payout",{p_provider_id:payload.provider_id,p_enabled:payload.enabled===true}),
+      "admin.save_provider":async()=>{
+        let secret=null;if(payload.secret_json){try{secret=JSON.parse(payload.secret_json)}catch{throw new Error("بيانات الاعتماد يجب أن تكون JSON صحيحة")}}
+        return callRpc("admin_save_integration_provider",{p_id:payload.id,p_category:payload.category,p_display_name:payload.display_name,p_provider_name:payload.provider_name,p_is_enabled:payload.enabled===true,p_environment:payload.environment,p_public_config:{logo_url:payload.logo_url||null,api_base_url:payload.api_base_url||null,webhook_url:payload.webhook_url||null},p_secret:secret});
+      },
+      "admin.claim_first_admin":()=>callRpc("claim_first_admin",{})
+    };
+    if(adminActions[action])return adminActions[action]();
+    if(action==="admin.upsert_payment_method"||action==="admin.set_payment_method_status")throw new Error("إدارة وسائل الدفع أصبحت من مركز مزودات الخدمات؛ اختر مزوداً من هناك.");
     const r=await fetch(c.API_URL,{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+session.access_token},body:JSON.stringify({action,...payload})});
     const j=await r.json().catch(()=>({error:"استجابة غير صالحة من الخادم"}));
     if(!r.ok||j.error)throw new Error(j.error||"تعذر تنفيذ العملية");
@@ -31,6 +66,10 @@
         location.replace("/"+target+"/index.html");
         throw new Error("جارٍ نقلك إلى بوابة حسابك الصحيحة…");
       }
+    }
+    if(action==="dashboard"&&Array.isArray(j.data?.roles)&&j.data.roles.includes("admin")){
+      const {data:prices,error:priceError}=await db.from("delivery_prices").select("*").order("created_at",{ascending:false});
+      if(!priceError)j.data.delivery_prices=prices||[];
     }
     return j.data;
   }
