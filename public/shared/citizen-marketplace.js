@@ -53,12 +53,12 @@
   }
   function renderOrders(){
     const host=$("ordersList");if(!host||!snapshot)return;
-    const stages=["pending","accepted","preparing","ready","assigned","picked_up","on_the_way","delivered"];
+    const stages=["pending","accepted","preparing","ready_for_pickup","assigned","picked_up","on_the_way","delivered"];
     const names=["استلام الطلب","قبول المنشأة","التجهيز","جاهز","إسناد الكابتن","الاستلام","في الطريق","التسليم"];
     host.innerHTML=(snapshot.orders||[]).length?(snapshot.orders||[]).map(o=>{
       const current=stages.indexOf(o.status),failed=["rejected","cancelled"].includes(o.status);
       const steps=failed?'<span class="pill">'+(o.status==="rejected"?"تم رفض الطلب":"تم إلغاء الطلب")+'</span>': '<div class="order-progress">'+names.map((n,i)=>'<span class="'+(i<=current?"done":"")+'">'+n+'</span>').join("")+'</div>';
-      const items=(o.order_items||[]).map(x=>esc(x.product_name_snapshot)+" × "+esc(x.quantity)).join("، ");
+      const items=(o.order_items||[]).map(x=>esc(x.product_name||x.product_name_snapshot||"منتج")+" × "+esc(x.quantity)).join("، ");
       return '<article class="item"><strong>طلب '+esc(o.order_number||o.id.slice(0,8))+'</strong><small>'+new Date(o.created_at).toLocaleString("ar")+' · '+esc(o.status)+'</small>'+steps+'<p>'+items+'</p><p>الإجمالي: '+money(o.total)+' · التوصيل: '+money(o.delivery_fee)+'</p><p>'+esc(o.delivery_address||"")+'</p></article>';
     }).join(""):'<div class="empty">لا توجد طلبات مسجلة حتى الآن.</div>';
   }
@@ -98,6 +98,22 @@
     }catch(e){msg.textContent=e.message||"تعذر إتمام الطلب";msg.classList.remove("hidden");msg.classList.add("error")}
     finally{$("marketCheckout").disabled=false}
   }
+  async function cancelCitizenOrder(orderId){
+    const modal=document.createElement("div");modal.style.cssText="position:fixed;inset:0;z-index:100004;background:#020a16dd;display:flex;align-items:center;justify-content:center;padding:18px";
+    modal.innerHTML='<div style="width:min(460px,100%);background:#10243d;color:#fff;border:1px solid #c8ad70;border-radius:18px;padding:20px"><h3>إلغاء الطلب</h3><p>يمكن إلغاء الطلب قبل قبول المنشأة. بعد القبول لن يظهر خيار الإلغاء للمواطن.</p><label>سبب الإلغاء</label><select id="m27CancelReason" style="width:100%"><option value="غيرت رأيي">غيرت رأيي</option><option value="أدخلت بيانات غير صحيحة">أدخلت بيانات غير صحيحة</option><option value="طلبت بالخطأ">طلبت بالخطأ</option><option value="سبب آخر">سبب آخر</option></select><label>ملاحظة (اختياري)</label><textarea id="m27CancelNote" rows="2" style="width:100%"></textarea><p id="m27CancelError" style="color:#e59b7c"></p><div style="display:flex;gap:8px;margin-top:14px"><button id="m27CancelConfirm">تأكيد الإلغاء</button><button id="m27CancelBack" class="secondary">رجوع</button></div></div>';
+    document.body.appendChild(modal);
+    const close=()=>modal.remove();
+    modal.querySelector("#m27CancelBack").onclick=close;
+    modal.querySelector("#m27CancelConfirm").onclick=async()=>{
+      const btn=modal.querySelector("#m27CancelConfirm");btn.disabled=true;
+      const reason=modal.querySelector("#m27CancelReason").value+" "+modal.querySelector("#m27CancelNote").value.trim();
+      try{
+        const {error}=await Mersal.db.rpc("mersal_update_order_status",{p_order_id:orderId,p_status:"cancelled",p_note:reason.trim()});
+        if(error)throw error;
+        close();const msg=$("marketMessage");msg.textContent="تم إلغاء الطلب وتحرير المبلغ المحجوز في محفظتك.";msg.classList.remove("hidden","error");msg.classList.add("success");await enrich();
+      }catch(e){modal.querySelector("#m27CancelError").textContent=e.message||"تعذر إلغاء الطلب";btn.disabled=false;}
+    };
+  }
   async function enrich(){
     try{snapshot=await Mersal.api("dashboard");fillOptions();renderProducts();renderCart();renderOrders()}
     catch(e){console.warn("Mersal marketplace unavailable",e)}
@@ -111,5 +127,6 @@
     }
     if(window.Mersal)Mersal.session().then(s=>{if(s)enrich()});
   }
+  document.addEventListener("click",ev=>{const b=ev.target.closest("[data-cancel-order]");if(b)cancelCitizenOrder(b.dataset.cancelOrder);});
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",start);else start();
 })();
