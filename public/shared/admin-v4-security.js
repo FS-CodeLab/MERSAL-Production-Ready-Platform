@@ -31,6 +31,8 @@
     const app=$("app"); if(!app || app.dataset.v4SecurityReady==="1")return;
     const nav=app.querySelector(".tabs"); if(!nav)return;
     app.dataset.v4SecurityReady="1";
+    const paymentSection=$("paymentMethods");if(paymentSection){const heading=paymentSection.querySelector("h2");if(heading)heading.textContent="مزودات الدفع والتحويل";const legacyForm=paymentSection.querySelector(".card");if(legacyForm&&legacyForm.querySelector("#pmName"))legacyForm.style.display="none";}
+
     [
       ["v4Permissions","صلاحيات الحسابات"],["v4Identity","توثيق الهوية"],
       ["v4Support","مركز المحادثات"],["v4Releases","إصدارات التطبيق"]
