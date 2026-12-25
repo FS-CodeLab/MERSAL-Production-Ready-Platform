@@ -12,9 +12,9 @@
     return m;
   }
   function open(kind,id,approve){
-    const m=ensure();pending={kind,id,approve};
-    document.getElementById("mersalReviewTitle").textContent=kind==="topup"?(approve?"اعتماد طلب شحن":"رفض طلب شحن"):(approve?"اعتماد وتنفيذ طلب سحب":"رفض طلب سحب");
-    document.getElementById("mersalReviewDescription").textContent=kind==="withdrawal"&&approve?"سيتم اعتماد الطلب ثم تسجيل الدفع فقط بعد إدخال مرجع حقيقي من مزود الدفع.":"سيتم تسجيل القرار في سجل التدقيق.";
+    const m=ensure();pending={kind,id,approve,role:arguments[3]};
+    document.getElementById("mersalReviewTitle").textContent=kind==="topup"?(approve?"اعتماد طلب شحن":"رفض طلب شحن"):kind==="withdrawal"?(approve?"اعتماد وتنفيذ طلب سحب":"رفض طلب سحب"):(approve?"اعتماد طلب الانضمام":"رفض طلب الانضمام");
+    document.getElementById("mersalReviewDescription").textContent=kind==="withdrawal"&&approve?"سيتم اعتماد الطلب ثم تسجيل الدفع فقط بعد إدخال مرجع حقيقي من مزود الدفع.":kind==="application"?"سيتم تحديث حالة طلب الحساب المهني وتسجيل القرار.":"سيتم تسجيل القرار في سجل التدقيق.";
     document.getElementById("mersalReviewRefWrap").style.display=kind==="withdrawal"&&approve?"block":"none";
     document.getElementById("mersalReviewRef").value="";
     document.getElementById("mersalReviewReason").value="";
@@ -28,11 +28,14 @@
     const reason=document.getElementById("mersalReviewReason").value.trim();
     const reference=document.getElementById("mersalReviewRef").value.trim();
     const error=document.getElementById("mersalReviewError"),btn=document.getElementById("mersalReviewSubmit");
-    if(reason.length<5){error.textContent="اكتب سبباً واضحاً لا يقل عن 5 أحرف.";error.classList.remove("hidden");return;}
+    if(reason.length<5&&!(pending.kind==="application"&&pending.approve)){error.textContent="اكتب سبباً واضحاً لا يقل عن 5 أحرف.";error.classList.remove("hidden");return;}
     if(pending.kind==="withdrawal"&&pending.approve&&reference.length<4){error.textContent="مرجع الدفع الخارجي إلزامي لإتمام السحب.";error.classList.remove("hidden");return;}
     btn.disabled=true;
     try{
-      if(pending.kind==="topup"){
+      if(pending.kind==="application"){
+        const {error:e}=await Mersal.db.rpc("admin_review_professional_application",{p_user_id:pending.id,p_role:pending.role,p_approve:pending.approve,p_reason:reason||null});
+        if(e)throw e;
+      }else if(pending.kind==="topup"){
         const {error:e}=await Mersal.db.rpc("admin_review_topup",{p_request_id:pending.id,p_approve:pending.approve,p_note:reason});
         if(e)throw e;
       }else if(pending.approve){
@@ -49,6 +52,7 @@
       if(typeof window.refresh==="function")await window.refresh();
     }catch(e){error.textContent=e.message||"تعذر تنفيذ العملية";error.classList.remove("hidden");btn.disabled=false;}
   }
+  window.reviewApplication=(userId,role,approved)=>open("application",userId,approved===true,role);
   window.reviewTopup=(id,approved)=>open("topup",id,approved===true);
   window.reviewWithdrawal=(id,paid)=>open("withdrawal",id,paid===true);
 })();
