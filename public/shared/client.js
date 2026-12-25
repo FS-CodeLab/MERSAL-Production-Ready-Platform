@@ -99,6 +99,8 @@
     async systemHealth(){return this.rpc("admin_system_health",{});},
     async getDeliveryCode(orderId){return this.rpc("citizen_get_delivery_code",{p_order_id:orderId});},
     async verifyDeliveryCode(orderId,code){return this.rpc("captain_verify_delivery_code",{p_order_id:orderId,p_code:code});},
+    async submitOrderRating(orderId,merchantRating,captainRating,comment){return this.rpc("citizen_submit_order_rating",{p_order_id:orderId,p_merchant_rating:merchantRating,p_captain_rating:captainRating,p_comment:comment||null});},
+    async orderRatingStatus(orderId){return this.rpc("citizen_order_rating_status",{p_order_id:orderId});},
     async productsForMarkup(){return this.rpc("admin_list_products_for_markup",{});},
     async setProductMarkup(productId,markup,reason){return this.rpc("admin_set_product_markup",{p_product_id:productId,p_markup:markup,p_reason:reason});},
     async setEmployeeRole(userId,approved,reason){return this.rpc("admin_assign_employee_role",{p_user_id:userId,p_approved:approved===true,p_reason:reason});},
