@@ -35,7 +35,7 @@
 
     [
       ["v4Permissions","صلاحيات الحسابات"],["v4Identity","توثيق الهوية"],
-      ["v4Support","مركز المحادثات"],["v4Dispatch","التوزيع الذكي"],["v4Releases","إصدارات التطبيق"]
+      ["v4Support","مركز المحادثات"],["v4Dispatch","التوزيع الذكي"],["v4Health","صحة النظام"],["v4Releases","إصدارات التطبيق"]
     ].forEach(([id,label])=>{
       const a=document.createElement("a");a.href="#"+id;a.textContent=label;a.dataset.v4tab=id;nav.appendChild(a);
     });
@@ -71,6 +71,11 @@
       <h3 style="margin-top:16px">خريطة الكباتن المتاحين</h3>
       <div id="v4DispatchMap" style="height:320px;border-radius:14px;overflow:hidden;background:#e8edf2"></div>
       <div id="v4DispatchCandidates" class="v4-list" style="margin-top:12px"></div>`);
+    addPanel("v4Health","مراقبة صحة النظام",`
+      <div class="v4-actions"><button id="v4HealthReload">تحديث مؤشرات النظام</button></div>
+      <div id="v4HealthSummary" class="v4-grid"></div>
+      <h3 style="margin-top:16px">حالة مزودات الخدمات</h3><div id="v4HealthProviders" class="v4-list"></div>
+      <div id="v4HealthMsg" class="notice hidden"></div>`);
     addPanel("v4Releases","إدارة إصدارات التطبيق",`
       <div class="v4-grid">
         <div><label>البوابة</label><select id="v4ReleasePortal"><option value="all">جميع البوابات</option><option value="citizen">المواطن</option><option value="captain">الكابتن</option><option value="merchant">المطعم / التاجر</option><option value="admin">الإدارة</option></select></div>
@@ -92,6 +97,7 @@
       if(a.dataset.v4tab==="v4Identity")loadIdentities();
       if(a.dataset.v4tab==="v4Support")loadSupport();
       if(a.dataset.v4tab==="v4Dispatch")loadDispatch();
+      if(a.dataset.v4tab==="v4Health")loadHealth();
       if(a.dataset.v4tab==="v4Releases")loadReleases();
     });
     $("v4PermUser").addEventListener("change",()=>loadPermissions($("v4PermUser").value));
@@ -104,6 +110,7 @@
     $("v4DispatchSubmit").addEventListener("click",dispatchOrder);
     $("v4DispatchDirectAssign").addEventListener("click",directAssignCaptain);
     $("v4DispatchMode").addEventListener("change",renderDispatchMode);
+    $("v4HealthReload").addEventListener("click",loadHealth);
     $("v4SupportAssign").addEventListener("click",assignSupport);
     $("v4ReleaseReload").addEventListener("click",loadReleases);
     $("v4ReleaseCreate").addEventListener("click",createRelease);
@@ -111,6 +118,7 @@
     if(location.hash==="#v4Identity"){$("v4Identity").classList.add("active");loadIdentities();}
     else if(location.hash==="#v4Support"){$("v4Support").classList.add("active");loadSupport();}
     else if(location.hash==="#v4Dispatch"){$("v4Dispatch").classList.add("active");loadDispatch();}
+    else if(location.hash==="#v4Health"){$("v4Health").classList.add("active");loadHealth();}
     else if(location.hash==="#v4Releases"){$("v4Releases").classList.add("active");loadReleases();}
   }
 
@@ -295,6 +303,24 @@
     try{const result=await Mersal.api("admin.dispatch_order",{order_id:orderId,mode,limit:mode==="limited"?limit:null,zone_ids:mode==="zones"?zoneIds:[],captain_ids:mode==="manual"?captainIds:[]});
       status("v4DispatchMsg","تم إرسال عروض التوصيل إلى "+Number(result?.notified_captains||0)+" كابتن.");await loadDispatch();
     }catch(e){status("v4DispatchMsg","تعذر إرسال الطلب: "+e.message,true);}finally{btn.disabled=false;}
+  }
+  async function loadHealth(){
+    try{
+      const d=await Mersal.v4.systemHealth();
+      const cards=[
+       ["قاعدة البيانات",d.database==="ok"?"متصلة":"غير متاحة"],
+       ["الحسابات",Number(d.profiles_count||0)],
+       ["الطلبات",Number(d.orders_count||0)],
+       ["طلبات الشحن المعلقة",Number(d.pending_topups||0)],
+       ["طلبات السحب المعلقة",Number(d.pending_withdrawals||0)],
+       ["الكباتن المتاحون",Number(d.available_captains||0)],
+       ["اشتراكات الإشعارات",Number(d.push_subscriptions||0)],
+       ["الإشعارات غير المقروءة",Number(d.unread_notifications||0)]
+      ];
+      $("v4HealthSummary").innerHTML=cards.map(x=>'<div class="v4-card"><div class="v4-muted">'+esc(x[0])+'</div><strong>'+esc(x[1])+'</strong></div>').join("");
+      $("v4HealthProviders").innerHTML=(d.providers||[]).map(p=>'<div class="v4-card"><b>'+esc(p.display_name||p.provider_key)+'</b><div class="v4-muted">'+esc(p.category||"")+' · '+esc(p.environment||"")+'</div><div>'+(p.is_enabled?"مفعّل":"معطّل")+' · '+esc(p.connection_status||"غير معروف")+'</div></div>').join("")||'<div class="v4-muted">لا توجد مزودات مسجلة.</div>';
+      status("v4HealthMsg","آخر فحص: "+new Date(d.generated_at).toLocaleString("ar"));
+    }catch(e){status("v4HealthMsg","تعذر قراءة مؤشرات النظام: "+e.message,true);}
   }
   async function loadReleases(){
     try{
