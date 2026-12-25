@@ -202,7 +202,15 @@
   }
 
   let permissionUsersLoaded=false;
-  const observer=new MutationObserver(()=>{if($("app")&&!$("app").classList.contains("hidden")){setup();if(!permissionUsersLoaded){permissionUsersLoaded=true;loadPermissionUsers();}}});
+  function attachProviderPreflight(){
+    const save=$("providerSave"),id=$("providerId");
+    if(!save||!id||$("v4ProviderPreflight"))return;
+    const btn=document.createElement("button");btn.type="button";btn.id="v4ProviderPreflight";btn.className="secondary";btn.textContent="فحص إعدادات المزود";
+    save.insertAdjacentElement("afterend",btn);
+    const note=document.createElement("p");note.id="v4ProviderPreflightMsg";note.className="v4-muted";btn.insertAdjacentElement("afterend",note);
+    btn.onclick=async()=>{if(!id.value.trim()){note.textContent="أدخل معرّف المزود أولاً.";return;}btn.disabled=true;try{const r=await Mersal.v4.providerPreflight(id.value.trim());note.textContent=(r?.message||"تم فحص الإعدادات.")+" هذا الفحص لا يثبت نجاح الاتصال الخارجي أو الدفع.";note.style.color=r?.configuration_ready?"#6fcf97":"#e6b66c";}catch(e){note.textContent=e.message;note.style.color="#d97757";}finally{btn.disabled=false;}};
+  }
+  const observer=new MutationObserver(()=>{if($("app")&&!$("app").classList.contains("hidden")){setup();attachProviderPreflight();if(!permissionUsersLoaded){permissionUsersLoaded=true;loadPermissionUsers();}}});
   window.addEventListener("DOMContentLoaded",()=>{const app=$("app");if(app)observer.observe(app,{attributes:true,attributeFilter:["class"]});setup();});
-  window.addEventListener("load",()=>setTimeout(()=>{setup();if($("app")&&!$("app").classList.contains("hidden")&&!permissionUsersLoaded){permissionUsersLoaded=true;loadPermissionUsers();}},250));
+  window.addEventListener("load",()=>setTimeout(()=>{setup();attachProviderPreflight();if($("app")&&!$("app").classList.contains("hidden")&&!permissionUsersLoaded){permissionUsersLoaded=true;loadPermissionUsers();}},250));
 })();
