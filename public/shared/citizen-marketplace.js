@@ -60,8 +60,13 @@
       const current=stages.indexOf(o.status),failed=["rejected","cancelled"].includes(o.status);
       const steps=failed?'<span class="pill">'+(o.status==="rejected"?"تم رفض الطلب":"تم إلغاء الطلب")+'</span>': '<div class="order-progress">'+names.map((n,i)=>'<span class="'+(i<=current?"done":"")+'">'+n+'</span>').join("")+'</div>';
       const items=(o.order_items||[]).map(x=>esc(x.product_name||x.product_name_snapshot||"منتج")+" × "+esc(x.quantity)).join("، ");
-      return '<article class="item"><strong>طلب '+esc(o.order_number||o.id.slice(0,8))+'</strong><small>'+new Date(o.created_at).toLocaleString("ar")+' · '+esc(o.status)+'</small>'+steps+'<p>'+items+'</p><p>الإجمالي: '+money(o.total)+' · التوصيل: '+money(o.delivery_fee)+'</p><p>'+esc(o.delivery_address||"")+'</p>'+(o.status==="pending"?'<button type="button" class="secondary" data-cancel-order="'+esc(o.id)+'">إلغاء الطلب</button>':'')+'</article>';
+      return '<article class="item"><strong>طلب '+esc(o.order_number||o.id.slice(0,8))+'</strong><small>'+new Date(o.created_at).toLocaleString("ar")+' · '+esc(o.status)+'</small>'+steps+'<p>'+items+'</p><p>الإجمالي: '+money(o.total)+' · التوصيل: '+money(o.delivery_fee)+'</p><p>'+esc(o.delivery_address||"")+'</p>'+(["assigned","picked_up","on_the_way"].includes(o.status)?'<p data-delivery-code="'+esc(o.id)+'">جاري تحميل رمز التسليم...</p>':'')+(o.status==="pending"?'<button type="button" class="secondary" data-cancel-order="'+esc(o.id)+'">إلغاء الطلب</button>':'')+'</article>';
     }).join(""):'<div class="empty">لا توجد طلبات مسجلة حتى الآن.</div>';
+    loadDeliveryCodes();
+  }
+  async function loadDeliveryCodes(){
+    const active=(snapshot?.orders||[]).filter(o=>["assigned","picked_up","on_the_way"].includes(o.status));
+    for(const o of active){const el=document.querySelector('[data-delivery-code="'+CSS.escape(o.id)+'"]');if(!el)continue;try{const d=await Mersal.v4.getDeliveryCode(o.id);el.innerHTML='رمز التسليم الخاص بك: <strong style="letter-spacing:3px;font-size:20px">'+esc(d.code)+'</strong><small> · صالح حتى '+new Date(d.expires_at).toLocaleTimeString("ar")+'</small>';}catch(e){el.textContent="تعذر عرض رمز التسليم حالياً؛ تواصل مع الدعم إذا انتهت صلاحيته.";}}
   }
   function renderCart(){
     const entries=[...cart.values()], count=entries.reduce((s,x)=>s+x.quantity,0);
