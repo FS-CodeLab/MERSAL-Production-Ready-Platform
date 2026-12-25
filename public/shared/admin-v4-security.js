@@ -143,19 +143,34 @@
 
   async function loadIdentities(){
     try{
-      const d=await Mersal.v4.adminIdentities();const identities=d.identities||[],changes=d.changes||[];
+      const d=await Mersal.v4.adminIdentities();const identities=d.identities||[],changes=d.changes||[],documents=d.documents||[];
       const rows=[];
       identities.forEach(x=>rows.push(\`<div class="v4-card"><b>\${esc(x.full_name||"حساب غير مسمى")}</b><div class="v4-muted">\${esc(x.phone||"")} · \${esc(x.identity_type)} · ****\${esc(x.last4)} · \${esc(x.status)}</div><div class="v4-actions"><button data-identity-user="\${esc(x.user_id)}" data-identity-type="\${esc(x.identity_type)}" data-identity-approve="1">اعتماد الهوية</button><button class="secondary" data-identity-user="\${esc(x.user_id)}" data-identity-type="\${esc(x.identity_type)}" data-identity-approve="0">رفض</button></div></div>\`));
       changes.forEach(x=>rows.push(\`<div class="v4-card"><b>طلب تصحيح هوية · \${esc(x.full_name||"")}</b><div class="v4-muted">\${esc(x.phone||"")} · ****\${esc(x.new_last4)} · \${esc(x.reason||"")}</div><div class="v4-actions"><button data-identity-change="\${esc(x.id)}" data-identity-approve="1">اعتماد التغيير</button><button class="secondary" data-identity-change="\${esc(x.id)}" data-identity-approve="0">رفض التغيير</button></div></div>\`));
+      documents.forEach(x=>rows.push(`<div class="v4-card"><b>مستند هوية · ${esc(x.full_name||"")}</b><div class="v4-muted">${esc(x.phone||"")} · ${esc(x.identity_type)} · ${esc(x.document_side)} · ${Math.round(Number(x.file_size||0)/1024)} KB</div><div class="v4-actions"><button class="secondary" data-identity-doc-view="${esc(x.storage_path)}">عرض المستند</button><button data-identity-doc="${esc(x.id)}" data-identity-approve="1">اعتماد المستند</button><button class="secondary" data-identity-doc="${esc(x.id)}" data-identity-approve="0">رفض المستند</button></div></div>`));
       $("v4IdentityList").innerHTML=rows.join("")||'<div class="v4-card">لا توجد هويات بانتظار المراجعة.</div>';
       $("v4IdentityList").querySelectorAll("button[data-identity-user]").forEach(b=>b.addEventListener("click",()=>reviewIdentity(b.dataset.identityUser,b.dataset.identityType,b.dataset.identityApprove==="1")));
       $("v4IdentityList").querySelectorAll("button[data-identity-change]").forEach(b=>b.addEventListener("click",()=>reviewIdentityChange(b.dataset.identityChange,b.dataset.identityApprove==="1")));
+      $("v4IdentityList").querySelectorAll("button[data-identity-doc-view]").forEach(b=>b.addEventListener("click",()=>viewIdentityDocument(b.dataset.identityDocView)));
+      $("v4IdentityList").querySelectorAll("button[data-identity-doc]").forEach(b=>b.addEventListener("click",()=>reviewIdentityDocument(b.dataset.identityDoc,b.dataset.identityApprove==="1")));
     }catch(e){status("v4IdentityMsg","تعذر تحميل الهويات: "+e.message,true);}
   }
   async function reviewIdentity(userId,type,approve){
     const reason=$("v4IdentityReason").value.trim();if(reason.length<5)return status("v4IdentityMsg","اكتب سبب المراجعة أولاً (5 أحرف على الأقل).",true);
     try{await Mersal.v4.reviewIdentity(userId,type,approve,reason);status("v4IdentityMsg",approve?"تم اعتماد الهوية.":"تم رفض الهوية.");await loadIdentities();}
     catch(e){status("v4IdentityMsg","تعذر تنفيذ المراجعة: "+e.message,true);}
+  }
+  async function viewIdentityDocument(path){
+    try{const {data,error}=await Mersal.db.storage.from("identity-documents").createSignedUrl(path,3600);if(error)throw error;
+      const modal=document.createElement("div");modal.style.cssText="position:fixed;inset:0;z-index:100006;background:#020a16dd;display:flex;align-items:center;justify-content:center;padding:18px";
+      modal.innerHTML='<div style="width:min(420px,100%);background:#10243d;color:#fff;border:1px solid #c8ad70;border-radius:18px;padding:20px"><h3>مستند الهوية</h3><p>الرابط مؤقت وصالح لمدة ساعة.</p><a href="'+String(data.signedUrl).replace(/&/g,"&amp;").replace(/"/g,"&quot;")+'" target="_blank" rel="noopener">فتح المستند</a><div style="margin-top:16px"><button id="v4IdentityDocClose">إغلاق</button></div></div>';
+      document.body.appendChild(modal);modal.querySelector("#v4IdentityDocClose").onclick=()=>modal.remove();
+    }catch(e){status("v4IdentityMsg","تعذر فتح المستند: "+e.message,true);}
+  }
+  async function reviewIdentityDocument(id,approve){
+    const reason=$("v4IdentityReason").value.trim();if(reason.length<5)return status("v4IdentityMsg","اكتب سبب مراجعة المستند (5 أحرف على الأقل).",true);
+    try{await Mersal.v4.reviewIdentityDocument(id,approve,reason);status("v4IdentityMsg",approve?"تم اعتماد المستند.":"تم رفض المستند.");await loadIdentities();}
+    catch(e){status("v4IdentityMsg","تعذر مراجعة المستند: "+e.message,true);}
   }
   async function reviewIdentityChange(id,approve){
     const reason=$("v4IdentityReason").value.trim();if(reason.length<5)return status("v4IdentityMsg","اكتب سبب المراجعة أولاً (5 أحرف على الأقل).",true);
