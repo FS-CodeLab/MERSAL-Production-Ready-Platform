@@ -31,6 +31,7 @@
             const raw=codes[0].rawValue.trim();
             const match=raw.match(/[A-Za-z0-9٠-٩۰-۹][A-Za-z0-9٠-٩۰-۹._/-]{3,}/);
             input.value=digitMap(match?match[0]:raw);input.dispatchEvent(new Event("input",{bubbles:true}));
+            Mersal.v4.recordReceiptAttempt("qr",input.value).catch(()=>{});
             setStatus(status,"تمت قراءة الرمز. راجع الرقم قبل الإرسال.");await stopCamera();return;
           }
         }catch(_){}
@@ -56,6 +57,7 @@
       const candidates=(text.match(/[A-Za-z0-9][A-Za-z0-9._/-]{3,}/g)||[]).sort((a,b)=>b.length-a.length);
       if(!candidates.length)throw new Error("لم يتم العثور على رقم واضح؛ أدخله يدوياً");
       input.value=candidates[0].replace(/[^A-Za-z0-9]/g,"");input.dispatchEvent(new Event("input",{bubbles:true}));
+      Mersal.v4.recordReceiptAttempt("ocr",input.value).catch(()=>{});
       setStatus(status,"تم اقتراح رقم من الصورة. راجعه مع الإيصال قبل الإرسال؛ OCR لا يثبت الدفع.");
     }catch(e){setStatus(status,e.message||"تعذر استخراج الرقم.",true);}
   }
@@ -70,7 +72,7 @@
     ocr.addEventListener("click",()=>runOCR(input,file,status));
     input.addEventListener("blur",async()=>{
       const ref=input.value.trim();if(ref.length<4){setStatus(status,"");return;}
-      try{const available=await Mersal.v4.checkReceiptReference(ref);setStatus(status,available?"الرقم المرجعي متاح مبدئياً؛ سيُعاد التحقق عند الإرسال.":"هذا الرقم المرجعي مستخدم مسبقاً.",!available);}
+      try{const available=await Mersal.v4.checkReceiptReference(ref);Mersal.v4.recordReceiptAttempt("manual",ref).catch(()=>{});setStatus(status,available?"الرقم المرجعي متاح مبدئياً؛ سيُعاد التحقق عند الإرسال.":"هذا الرقم المرجعي مستخدم مسبقاً.",!available);}
       catch(e){setStatus(status,e.message,true);}
     });
   }
