@@ -1,0 +1,207 @@
+(() => {
+  if (!location.pathname.startsWith("/admin")) return;
+  const $ = id => document.getElementById(id);
+  const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const status = (id, message, error=false) => {
+    const el=$(id); if(!el)return; el.textContent=message; el.classList.remove("hidden"); el.classList.toggle("error",!!error);
+  };
+  let currentPermissionUser=null, currentConversation=null, supportChannel=null;
+  const styles = document.createElement("style");
+  styles.textContent = \`
+    .v4-panel{display:none;margin:18px 0;padding:18px;border:1px solid rgba(212,175,55,.22);border-radius:18px;background:rgba(8,22,43,.7)}
+    .v4-panel.active{display:block}.v4-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+    .v4-row{display:grid;grid-template-columns:minmax(180px,1fr) 150px;gap:12px;align-items:center;padding:12px;border-bottom:1px solid rgba(255,255,255,.08)}
+    .v4-row small{display:block;opacity:.65;direction:ltr;text-align:right}.v4-row select,.v4-row input,.v4-panel input,.v4-panel textarea,.v4-panel select{width:100%;box-sizing:border-box}
+    .v4-list{display:grid;gap:10px;margin-top:14px}.v4-card{border:1px solid rgba(255,255,255,.1);border-radius:14px;padding:13px;background:rgba(255,255,255,.035)}
+    .v4-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.v4-muted{opacity:.68;font-size:12px}
+    .v4-two{display:grid;grid-template-columns:1fr 1fr;gap:10px}@media(max-width:700px){.v4-two{grid-template-columns:1fr}.v4-row{grid-template-columns:1fr}}
+  \`;
+  document.head.appendChild(styles);
+
+  function addPanel(id,title,html){
+    if($(id))return;
+    const anchor=$("audit");
+    if(!anchor)return;
+    const section=document.createElement("section");
+    section.id=id;section.className="v4-panel";
+    section.innerHTML="<div class='section-title'><h2>"+title+"</h2></div>"+html;
+    anchor.insertAdjacentElement("afterend",section);
+  }
+  function setup(){
+    const app=$("app"); if(!app || app.dataset.v4SecurityReady==="1")return;
+    const nav=app.querySelector(".tabs"); if(!nav)return;
+    app.dataset.v4SecurityReady="1";
+    [
+      ["v4Permissions","صلاحيات الحسابات"],["v4Identity","توثيق الهوية"],
+      ["v4Support","مركز المحادثات"],["v4Releases","إصدارات التطبيق"]
+    ].forEach(([id,label])=>{
+      const a=document.createElement("a");a.href="#"+id;a.textContent=label;a.dataset.v4tab=id;nav.appendChild(a);
+    });
+    addPanel("v4Permissions","مركز الصلاحيات التفصيلية",\`
+      <div class="v4-grid">
+        <div><label>الحساب المستهدف</label><select id="v4PermUser"><option value="">تحميل الحسابات...</option></select></div>
+        <div><label>سبب التعديل (إلزامي)</label><input id="v4PermReason" placeholder="سبب واضح لا يقل عن 5 أحرف"></div>
+      </div>
+      <div id="v4PermUserInfo" class="v4-muted" style="margin:12px 0"></div>
+      <div id="v4PermList" class="v4-list"></div>
+      <div class="v4-actions"><button id="v4PermSave">حفظ تغييرات الصلاحيات</button><button class="secondary" id="v4PermReload">إعادة تحميل</button></div>
+      <div id="v4PermMsg" class="notice hidden"></div>\`);
+    addPanel("v4Identity","مراجعة الهويات",\`
+      <p class="v4-muted">لا تظهر أرقام الهوية كاملة. يعرض النظام آخر أربعة أرقام فقط.</p>
+      <div class="v4-actions"><button id="v4IdentityReload">تحديث القائمة</button></div>
+      <div id="v4IdentityList" class="v4-list"></div><div id="v4IdentityMsg" class="notice hidden"></div>\`);
+    addPanel("v4Support","مركز المحادثات والدعم",\`
+      <div class="v4-two"><div><h3>المحادثات</h3><div id="v4SupportList" class="v4-list"></div></div>
+      <div><h3 id="v4SupportTitle">اختر محادثة</h3><div id="v4SupportMessages" class="v4-list"></div>
+      <label>الرد</label><textarea id="v4SupportReply" rows="3" placeholder="اكتب الرد"></textarea>
+      <div class="v4-actions"><button id="v4SupportSend">إرسال</button><button class="secondary" id="v4SupportClose">إغلاق المحادثة</button></div>
+      <div id="v4SupportMsg" class="notice hidden"></div></div></div>\`);
+    addPanel("v4Releases","إدارة إصدارات التطبيق",\`
+      <div class="v4-grid">
+        <div><label>البوابة</label><select id="v4ReleasePortal"><option value="all">جميع البوابات</option><option value="citizen">المواطن</option><option value="captain">الكابتن</option><option value="merchant">المطعم / التاجر</option><option value="admin">الإدارة</option></select></div>
+        <div><label>رقم الإصدار</label><input id="v4ReleaseVersion" placeholder="4.1.0"></div>
+        <div><label>الحد الأدنى للإصدار</label><input id="v4ReleaseMin" placeholder="4.0.0"></div>
+        <div><label>عنوان التحديث</label><input id="v4ReleaseTitle" placeholder="تحسينات الأمان والأداء"></div>
+      </div>
+      <label>ملاحظات الإصدار</label><textarea id="v4ReleaseNotes" rows="3"></textarea>
+      <label><input id="v4ReleaseMandatory" type="checkbox" style="width:auto"> تحديث إلزامي بعد التحقق من النشر</label>
+      <div class="v4-actions"><button id="v4ReleaseCreate">إنشاء مسودة إصدار</button><button class="secondary" id="v4ReleaseReload">تحديث القائمة</button></div>
+      <p class="v4-muted">لا يمكن نشر إصدار قبل التحقق الفعلي من نشر Vercel ورابطه؛ إنشاء المسودة لا يفرض تحديثاً على المستخدمين.</p>
+      <div id="v4ReleaseList" class="v4-list"></div><div id="v4ReleaseMsg" class="notice hidden"></div>\`);
+
+    nav.addEventListener("click",ev=>{
+      const a=ev.target.closest("a[data-v4tab]");if(!a)return;
+      ev.preventDefault();app.querySelectorAll(".v4-panel").forEach(p=>p.classList.remove("active"));
+      const target=$(a.dataset.v4tab);if(target)target.classList.add("active");
+      history.replaceState(null,"","#"+a.dataset.v4tab);
+      if(a.dataset.v4tab==="v4Identity")loadIdentities();
+      if(a.dataset.v4tab==="v4Support")loadSupport();
+      if(a.dataset.v4tab==="v4Releases")loadReleases();
+    });
+    $("v4PermUser").addEventListener("change",()=>loadPermissions($("v4PermUser").value));
+    $("v4PermReload").addEventListener("click",()=>loadPermissions($("v4PermUser").value));
+    $("v4PermSave").addEventListener("click",savePermissions);
+    $("v4IdentityReload").addEventListener("click",loadIdentities);
+    $("v4SupportSend").addEventListener("click",sendSupport);
+    $("v4SupportClose").addEventListener("click",closeSupport);
+    $("v4ReleaseReload").addEventListener("click",loadReleases);
+    $("v4ReleaseCreate").addEventListener("click",createRelease);
+    loadPermissionUsers();
+    if(location.hash==="#v4Identity"){$("v4Identity").classList.add("active");loadIdentities();}
+    else if(location.hash==="#v4Support"){$("v4Support").classList.add("active");loadSupport();}
+    else if(location.hash==="#v4Releases"){$("v4Releases").classList.add("active");loadReleases();}
+  }
+
+  async function loadPermissionUsers(){
+    try{
+      const {data,error}=await Mersal.db.from("profiles").select("id,full_name,phone").order("created_at",{ascending:false}).limit(500);
+      if(error)throw error;
+      const select=$("v4PermUser");select.innerHTML='<option value="">اختر حساباً</option>';
+      (data||[]).forEach(u=>{const o=document.createElement("option");o.value=u.id;o.textContent=(u.full_name||"حساب")+(u.phone?" · "+u.phone:"")+" · "+u.id.slice(0,8);select.appendChild(o);});
+      if(!data?.length)status("v4PermMsg","لا توجد حسابات متاحة للعرض.",true);
+    }catch(e){status("v4PermMsg","تعذر تحميل الحسابات: "+e.message,true);}
+  }
+  async function loadPermissions(userId){
+    if(!userId)return;
+    try{
+      const d=await Mersal.v4.adminPermissions(userId);currentPermissionUser=d;
+      $("v4PermUserInfo").textContent=(d.user.full_name||"")+" · "+(d.user.phone||"")+" · "+(d.roles||[]).map(x=>x.role+(x.approved?"":" (معلق)")).join("، ");
+      const overrides=new Map((d.overrides||[]).map(x=>[x.permission_key,x]));
+      const defaults=new Set((d.defaults||[]).filter(x=>x.enabled).map(x=>x.permission_key));
+      const roles=(d.roles||[]).filter(x=>x.approved).map(x=>x.role);
+      $("v4PermList").innerHTML=(d.permissions||[]).map(p=>{
+        const ov=overrides.get(p.permission_key);const def=defaults.has(p.permission_key)||defaults.has("*")||roles.includes("admin");
+        const value=ov?.effect||"inherit";
+        return \`<div class="v4-row" data-key="\${esc(p.permission_key)}"><div><b>\${esc(p.description)}</b><small>\${esc(p.permission_key)} · \${esc(p.risk_level)}</small><span class="v4-muted">\${def?"مسموحة حسب الدور":"غير مفعلة افتراضياً"} \${ov?"· يوجد استثناء":" "}</span></div><select class="v4-effect"><option value="inherit" \${value==="inherit"?"selected":""}>حسب الدور</option><option value="allow" \${value==="allow"?"selected":""}>سماح صريح</option><option value="deny" \${value==="deny"?"selected":""}>منع صريح</option></select></div>\`;
+      }).join("");
+      status("v4PermMsg","تم تحميل مصفوفة الصلاحيات.",false);
+    }catch(e){status("v4PermMsg","تعذر تحميل الصلاحيات: "+e.message,true);}
+  }
+  async function savePermissions(){
+    const userId=$("v4PermUser").value,reason=$("v4PermReason").value.trim();
+    if(!userId||reason.length<5){status("v4PermMsg","اختر حساباً واكتب سبباً واضحاً لا يقل عن 5 أحرف.",true);return;}
+    const rows=[...$("v4PermList").querySelectorAll(".v4-row")];
+    const btn=$("v4PermSave");btn.disabled=true;
+    try{
+      for(const row of rows){
+        const key=row.dataset.key,select=row.querySelector(".v4-effect");
+        const old=(currentPermissionUser.overrides||[]).find(x=>x.permission_key===key)?.effect||"inherit";
+        if(select.value!==old)await Mersal.v4.setPermission(userId,key,select.value,reason);
+      }
+      status("v4PermMsg","تم حفظ التغييرات وتسجيلها في سجل التدقيق.");
+      await loadPermissions(userId);
+    }catch(e){status("v4PermMsg","تعذر حفظ بعض الصلاحيات: "+e.message,true);}
+    finally{btn.disabled=false;}
+  }
+
+  async function loadIdentities(){
+    try{
+      const d=await Mersal.v4.adminIdentities();const identities=d.identities||[],changes=d.changes||[];
+      const rows=[];
+      identities.forEach(x=>rows.push(\`<div class="v4-card"><b>\${esc(x.full_name||"حساب غير مسمى")}</b><div class="v4-muted">\${esc(x.phone||"")} · \${esc(x.identity_type)} · ****\${esc(x.last4)} · \${esc(x.status)}</div><div class="v4-actions"><button data-identity-user="\${esc(x.user_id)}" data-identity-type="\${esc(x.identity_type)}" data-identity-approve="1">اعتماد الهوية</button><button class="secondary" data-identity-user="\${esc(x.user_id)}" data-identity-type="\${esc(x.identity_type)}" data-identity-approve="0">رفض</button></div></div>\`));
+      changes.forEach(x=>rows.push(\`<div class="v4-card"><b>طلب تصحيح هوية · \${esc(x.full_name||"")}</b><div class="v4-muted">\${esc(x.phone||"")} · ****\${esc(x.new_last4)} · \${esc(x.reason||"")}</div><div class="v4-actions"><button data-identity-change="\${esc(x.id)}" data-identity-approve="1">اعتماد التغيير</button><button class="secondary" data-identity-change="\${esc(x.id)}" data-identity-approve="0">رفض التغيير</button></div></div>\`));
+      $("v4IdentityList").innerHTML=rows.join("")||'<div class="v4-card">لا توجد هويات بانتظار المراجعة.</div>';
+      $("v4IdentityList").querySelectorAll("button[data-identity-user]").forEach(b=>b.addEventListener("click",()=>reviewIdentity(b.dataset.identityUser,b.dataset.identityType,b.dataset.identityApprove==="1")));
+      $("v4IdentityList").querySelectorAll("button[data-identity-change]").forEach(b=>b.addEventListener("click",()=>reviewIdentityChange(b.dataset.identityChange,b.dataset.identityApprove==="1")));
+    }catch(e){status("v4IdentityMsg","تعذر تحميل الهويات: "+e.message,true);}
+  }
+  async function reviewIdentity(userId,type,approve){
+    const reason=prompt("اكتب سبب قرار المراجعة (مطلوب):");if(!reason||reason.trim().length<5)return;
+    try{await Mersal.v4.reviewIdentity(userId,type,approve,reason);status("v4IdentityMsg",approve?"تم اعتماد الهوية.":"تم رفض الهوية.");await loadIdentities();}
+    catch(e){status("v4IdentityMsg","تعذر تنفيذ المراجعة: "+e.message,true);}
+  }
+  async function reviewIdentityChange(id,approve){
+    const reason=prompt("اكتب سبب قرار مراجعة التغيير:");if(!reason||reason.trim().length<5)return;
+    try{await Mersal.v4.reviewIdentityChange(id,approve,reason);status("v4IdentityMsg","تم تحديث طلب تصحيح الهوية.");await loadIdentities();}
+    catch(e){status("v4IdentityMsg","تعذر تنفيذ المراجعة: "+e.message,true);}
+  }
+
+  async function loadSupport(){
+    try{
+      const rows=await Mersal.v4.supportList();
+      $("v4SupportList").innerHTML=rows.map(c=>\`<button class="v4-card" data-support-id="\${esc(c.id)}" style="text-align:right;width:100%"><b>\${esc(c.subject)}</b><div class="v4-muted">\${esc(c.status)} · \${esc(c.priority)} · \${new Date(c.updated_at).toLocaleString("ar")}</div></button>\`).join("")||'<div class="v4-card">لا توجد محادثات.</div>';
+      $("v4SupportList").querySelectorAll("[data-support-id]").forEach(b=>b.addEventListener("click",()=>openSupport(b.dataset.supportId,b.querySelector("b").textContent)));
+    }catch(e){status("v4SupportMsg","تعذر تحميل المحادثات: "+e.message,true);}
+  }
+  async function openSupport(id,title){
+    currentConversation=id;$("v4SupportTitle").textContent=title;
+    try{
+      const rows=await Mersal.v4.supportMessages(id);
+      $("v4SupportMessages").innerHTML=rows.map(m=>\`<div class="v4-card"><div>\${esc(m.body)}</div><div class="v4-muted">\${new Date(m.created_at).toLocaleString("ar")}</div></div>\`).join("")||'<div class="v4-muted">لا توجد رسائل بعد.</div>';
+      await loadSupport();
+    }catch(e){status("v4SupportMsg","تعذر تحميل الرسائل: "+e.message,true);}
+  }
+  async function sendSupport(){
+    if(!currentConversation)return status("v4SupportMsg","اختر محادثة أولاً.",true);
+    const body=$("v4SupportReply").value.trim();if(!body)return;
+    try{await Mersal.v4.supportSend(currentConversation,body);$("v4SupportReply").value="";await openSupport(currentConversation,$("v4SupportTitle").textContent);}
+    catch(e){status("v4SupportMsg","تعذر إرسال الرسالة: "+e.message,true);}
+  }
+  async function closeSupport(){
+    if(!currentConversation)return;
+    try{await Mersal.v4.closeSupport(currentConversation);status("v4SupportMsg","تم إغلاق المحادثة.");currentConversation=null;await loadSupport();}
+    catch(e){status("v4SupportMsg","تعذر إغلاق المحادثة: "+e.message,true);}
+  }
+
+  async function loadReleases(){
+    try{
+      const rows=await Mersal.v4.adminReleases();
+      $("v4ReleaseList").innerHTML=rows.map(r=>\`<div class="v4-card"><b>\${esc(r.title)} · \${esc(r.version)}</b><div class="v4-muted">\${esc(r.target_portal)} · \${esc(r.status)} · \${r.mandatory?"إلزامي":"اختياري"}</div><div>\${esc(r.release_notes)}</div><div class="v4-muted">\${r.deployment_ready?"تم التحقق من النشر":"لم يتم التحقق من النشر بعد"}</div></div>\`).join("")||'<div class="v4-card">لا توجد إصدارات بعد.</div>';
+    }catch(e){status("v4ReleaseMsg","تعذر تحميل الإصدارات: "+e.message,true);}
+  }
+  async function createRelease(){
+    const payload={
+      target_portal:$("v4ReleasePortal").value,version:$("v4ReleaseVersion").value.trim(),
+      minimum_version:$("v4ReleaseMin").value.trim()||null,title:$("v4ReleaseTitle").value.trim(),
+      release_notes:$("v4ReleaseNotes").value.trim(),mandatory:$("v4ReleaseMandatory").checked,
+      deployment_ready:false,deployment_url:null
+    };
+    if(!payload.version||!payload.title)return status("v4ReleaseMsg","أدخل رقم الإصدار وعنوانه.",true);
+    try{await Mersal.v4.createRelease(payload);status("v4ReleaseMsg","تم إنشاء مسودة الإصدار. لن يتم فرض التحديث قبل التحقق من نشر Vercel.");await loadReleases();}
+    catch(e){status("v4ReleaseMsg","تعذر إنشاء الإصدار: "+e.message,true);}
+  }
+
+  const observer=new MutationObserver(()=>{if($("app")&&!$("app").classList.contains("hidden"))setup();});
+  window.addEventListener("DOMContentLoaded",()=>{const app=$("app");if(app)observer.observe(app,{attributes:true,attributeFilter:["class"]});setup();});
+  window.addEventListener("load",()=>setTimeout(setup,250));
+})();
