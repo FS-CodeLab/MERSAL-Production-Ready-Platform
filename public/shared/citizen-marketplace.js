@@ -59,7 +59,7 @@
       const current=stages.indexOf(o.status),failed=["rejected","cancelled"].includes(o.status);
       const steps=failed?'<span class="pill">'+(o.status==="rejected"?"تم رفض الطلب":"تم إلغاء الطلب")+'</span>': '<div class="order-progress">'+names.map((n,i)=>'<span class="'+(i<=current?"done":"")+'">'+n+'</span>').join("")+'</div>';
       const items=(o.order_items||[]).map(x=>esc(x.product_name||x.product_name_snapshot||"منتج")+" × "+esc(x.quantity)).join("، ");
-      return '<article class="item"><strong>طلب '+esc(o.order_number||o.id.slice(0,8))+'</strong><small>'+new Date(o.created_at).toLocaleString("ar")+' · '+esc(o.status)+'</small>'+steps+'<p>'+items+'</p><p>الإجمالي: '+money(o.total)+' · التوصيل: '+money(o.delivery_fee)+'</p><p>'+esc(o.delivery_address||"")+'</p></article>';
+      return '<article class="item"><strong>طلب '+esc(o.order_number||o.id.slice(0,8))+'</strong><small>'+new Date(o.created_at).toLocaleString("ar")+' · '+esc(o.status)+'</small>'+steps+'<p>'+items+'</p><p>الإجمالي: '+money(o.total)+' · التوصيل: '+money(o.delivery_fee)+'</p><p>'+esc(o.delivery_address||"")+'</p>'+(o.status==="pending"?'<button type="button" class="secondary" data-cancel-order="'+esc(o.id)+'">إلغاء الطلب</button>':'')+'</article>';
     }).join(""):'<div class="empty">لا توجد طلبات مسجلة حتى الآن.</div>';
   }
   function renderCart(){
