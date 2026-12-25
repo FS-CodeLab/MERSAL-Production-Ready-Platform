@@ -7,9 +7,72 @@ function popup(n){let x=$("m27notice");if(!x){x=document.createElement("div");x.
 async function notifications(){try{const ss=await Mersal.session();if(!ss||channel)return;user=ss.user;const q=await Mersal.db.from("user_notifications").select("id,title,body,data").eq("user_id",user.id).is("read_at",null).order("created_at",{ascending:false}).limit(1);if(q.data?.[0])popup(q.data[0]);channel=Mersal.db.channel("m27-notify-"+user.id).on("postgres_changes",{event:"INSERT",schema:"public",table:"user_notifications",filter:"user_id=eq."+user.id},p=>popup(p.new)).subscribe()}catch(e){}}
 function citizen(){if(!$("orders")||$("m27request"))return;const s=document.createElement("section");s.id="m27request";s.className="card m27-tools";s.innerHTML='<div class="section-title"><h2>طلب توصيل جديد</h2><span class="pill">مِرسال 2027</span></div><div class="m27-grid"><div><label>وصف الطلب</label><input id="m27titleInput" placeholder="استلام طرد وتوصيله"></div><div><label>المنطقة</label><select id="m27zone"><option value="">اختر المنطقة</option></select></div><div><label>عنوان الاستلام</label><input id="m27pickup" placeholder="العنوان بالتفصيل"></div><div><label>عنوان التسليم</label><input id="m27drop" placeholder="العنوان بالتفصيل"></div><div><label>توزيع الطلب</label><select id="m27mode"><option value="all">إلى جميع الكباتن المتاحين</option><option value="limited">إلى عدد محدد</option><option value="zones">كباتن المنطقة فقط</option></select></div><div id="m27limitWrap" class="hidden"><label>عدد الكباتن</label><input id="m27limit" type="number" min="1" max="100" value="5"></div></div><label>ملاحظات</label><textarea id="m27note" rows="2"></textarea><button id="m27send">إرسال طلب التوصيل</button><div id="m27requestMsg" class="notice hidden"></div>'; $("orders").parentElement.insertBefore(s,$("orders"));$("m27mode").onchange=()=> $("m27limitWrap").classList.toggle("hidden",$("m27mode").value!=="limited");$("m27send").onclick=async()=>{const b=$("m27send");try{const p={request_title:$("m27titleInput").value.trim(),zone_id:$("m27zone").value,pickup_address:$("m27pickup").value.trim(),delivery_address:$("m27drop").value.trim(),customer_note:$("m27note").value.trim(),dispatch_mode:$("m27mode").value,dispatch_limit:$("m27mode").value==="limited"?Number($("m27limit").value):null};if(p.request_title.length<3||!p.zone_id||p.pickup_address.length<4||p.delivery_address.length<4)throw Error("أكمل بيانات الطلب والعناوين");b.disabled=true;const r=await Mersal.api("citizen.create_delivery_request",p);msg("m27requestMsg","تم إرسال الطلب رقم "+r.order_number+" وإشعار "+r.notified_captains+" كابتن.");if(window.refresh)await window.refresh()}catch(e){msg("m27requestMsg",e.message,true)}finally{b.disabled=false}}}
 let pendingSignup=null;
-function injectSignup(){const login=$("login");if(!login||$("m27signup"))return;const box=document.createElement("div");box.id="m27signup";box.className="card";box.style.marginTop="16px";box.innerHTML='<h3>إنشاء حساب جديد</h3><p>يتم إنشاء محفظة تلقائياً لكل حساب. حساب الكابتن والمنشأة يبقى بانتظار موافقة الإدارة.</p><label>الاسم الكامل</label><input id="m27SignupName" autocomplete="name" placeholder="الاسم كما يظهر في الحساب"><label>رقم الجوال</label><input id="m27SignupPhone" autocomplete="tel" placeholder="+97059XXXXXXX"><label>كلمة المرور</label><input id="m27SignupPassword" type="password" autocomplete="new-password" placeholder="8 أحرف على الأقل"><label>نوع الحساب</label><select id="m27SignupRole"><option value="citizen">مواطن</option><option value="captain">كابتن توصيل — يحتاج موافقة</option><option value="merchant">مطعم / كافيه / متجر — يحتاج موافقة</option></select><button id="m27SignupStart" type="button">إنشاء الحساب وإرسال رمز التحقق</button><div id="m27SignupOtpWrap" class="hidden"><label>رمز التحقق SMS</label><input id="m27SignupOtp" inputmode="numeric" autocomplete="one-time-code" placeholder="رمز التحقق"><button id="m27SignupVerify" type="button">تأكيد الرقم وإكمال التسجيل</button></div><div id="m27SignupMsg" class="notice hidden"></div>';login.appendChild(box);$("m27SignupStart").onclick=async()=>{const b=$("m27SignupStart");try{const name=$("m27SignupName").value.trim(),phone=Mersal.normalizePhone($("m27SignupPhone").value),password=$("m27SignupPassword").value,role=$("m27SignupRole").value;if(name.length<3||password.length<8)throw Error("أدخل الاسم الكامل وكلمة مرور لا تقل عن 8 أحرف");b.disabled=true;const r=await Mersal.db.auth.signUp({phone,password,options:{data:{full_name:name}}});if(r.error)throw r.error;pendingSignup={phone,role};if(r.data.session){await finishSignup()}else{$("m27SignupOtpWrap").classList.remove("hidden");msg("m27SignupMsg","تم إرسال رمز التحقق إلى رقم الجوال. أدخله لإكمال التسجيل.")}}catch(e){msg("m27SignupMsg",e.message,true)}finally{b.disabled=false}};$("m27SignupVerify").onclick=async()=>{try{const token=$("m27SignupOtp").value.trim();if(!pendingSignup||token.length<4)throw Error("أدخل رمز التحقق المرسل إلى هاتفك");const r=await Mersal.db.auth.verifyOtp({phone:pendingSignup.phone,token,type:"sms"});if(r.error)throw r.error;await finishSignup()}catch(e){msg("m27SignupMsg",e.message,true)}}}
-async function finishSignup(){if(pendingSignup?.role&&pendingSignup.role!=="citizen"){await Mersal.api("professional.request_role",{role:pendingSignup.role})}msg("m27SignupMsg",pendingSignup?.role==="citizen"?"تم إنشاء حساب المواطن والمحفظة تلقائياً.":"تم إنشاء الحساب وإرسال طلب الاعتماد إلى الإدارة.");const cameFromProfessional=location.pathname.includes("/captain/")||location.pathname.includes("/business/");pendingSignup=null;if(cameFromProfessional){location.href="../citizen/";return}if(window.refresh)await window.refresh()}
-function professionalJoin(){if(!$("profile")||$("m27join"))return;const box=document.createElement("div");box.id="m27join";box.className="card m27-tools";box.innerHTML='<h3>انضم إلى شركاء مِرسال</h3><p>يمكنك التقدم للعمل ككابتن توصيل أو تسجيل مطعم / متجر. لا يتم تفعيل أي حساب مهني قبل موافقة الإدارة.</p><div class="m27-grid"><button id="m27JoinCaptain" class="secondary">طلب حساب كابتن</button><button id="m27JoinMerchant" class="secondary">طلب حساب مطعم أو متجر</button></div><div id="m27JoinMsg" class="notice hidden"></div>';$("profile").appendChild(box);const send=async role=>{try{const r=await Mersal.api("professional.request_role",{role});msg("m27JoinMsg","تم إرسال طلب الانضمام. سيبقى الحساب غير مفعّل حتى موافقة الإدارة.")}catch(e){msg("m27JoinMsg",e.message,true)}};$("m27JoinCaptain").onclick=()=>send("captain");$("m27JoinMerchant").onclick=()=>send("merchant")}
+function currentSignupRole(){const p=location.pathname.toLowerCase();if(p.includes("/admin/"))return null;if(p.includes("/captain/"))return "captain";if(p.includes("/business/"))return "merchant";return "citizen"}
+function injectSignup(){
+ const role=currentSignupRole(),login=$("login");if(!login||!role||$("m27signup"))return;
+ const roleLabel=role==="citizen"?"مواطن":role==="captain"?"كابتن توصيل — بانتظار موافقة الإدارة":"مطعم / كافيه / متجر — بانتظار موافقة الإدارة";
+ const identityField=role==="citizen"?"":'<label>رقم الهوية الوطنية (9 أرقام)</label><input id="m27SignupIdentity" inputmode="numeric" maxlength="9" autocomplete="off" placeholder="أدخل رقم الهوية كما هو في البطاقة">';
+ const box=document.createElement("div");box.id="m27signup";box.className="card";box.style.marginTop="16px";
+ box.innerHTML='<h3>إنشاء حساب '+roleLabel+'</h3><p>يتم إنشاء محفظة مستقلة تلقائياً. الحساب المهني لا يعمل قبل مراجعة الإدارة واعتماده.</p><label>الاسم الكامل</label><input id="m27SignupName" autocomplete="name" placeholder="الاسم كما يظهر في الهوية"><label>رقم الجوال</label><input id="m27SignupPhone" autocomplete="tel" placeholder="+97059XXXXXXX">'+identityField+'<label>كلمة المرور</label><input id="m27SignupPassword" type="password" autocomplete="new-password" placeholder="8 أحرف على الأقل"><div class="notice">نوع الحساب: <b>'+roleLabel+'</b></div><button id="m27SignupStart" type="button">إنشاء الحساب وإرسال رمز التحقق</button><div id="m27SignupOtpWrap" class="hidden"><label>رمز التحقق SMS</label><input id="m27SignupOtp" inputmode="numeric" autocomplete="one-time-code" placeholder="رمز التحقق"><button id="m27SignupVerify" type="button">تأكيد الرقم وإكمال التسجيل</button></div><div id="m27SignupMsg" class="notice hidden"></div>';
+ login.appendChild(box);
+ $("m27SignupStart").onclick=async()=>{
+  const b=$("m27SignupStart");
+  try{
+   const name=$("m27SignupName").value.trim(),phone=Mersal.normalizePhone($("m27SignupPhone").value),password=$("m27SignupPassword").value;
+   const identityNumber=role==="citizen"?"":$("m27SignupIdentity").value.replace(/[^0-9٠-٩۰-۹]/g,"");
+   if(name.length<3||password.length<8)throw Error("أدخل الاسم الكامل وكلمة مرور لا تقل عن 8 أحرف");
+   if(role!=="citizen"&&!/^[0-9٠-٩۰-۹]{9}$/.test(identityNumber))throw Error("رقم الهوية يجب أن يتكون من 9 أرقام");
+   if(!phone)throw Error("أدخل رقم جوال صحيحاً");
+   b.disabled=true;
+   const r=await Mersal.db.auth.signUp({phone,password,options:{data:{full_name:name}}});
+   if(r.error)throw r.error;
+   pendingSignup={phone,role,identityNumber};
+   if(r.data.session){await finishSignup()}
+   else{$("m27SignupOtpWrap").classList.remove("hidden");msg("m27SignupMsg","تم إرسال رمز التحقق إلى رقم الجوال. أدخله لإكمال التسجيل.")}
+  }catch(e){msg("m27SignupMsg",e.message,true)}finally{b.disabled=false}
+ };
+ $("m27SignupVerify").onclick=async()=>{
+  try{
+   const token=$("m27SignupOtp").value.trim();
+   if(!pendingSignup||token.length<4)throw Error("أدخل رمز التحقق المرسل إلى هاتفك");
+   const r=await Mersal.db.auth.verifyOtp({phone:pendingSignup.phone,token,type:"sms"});
+   if(r.error)throw r.error;
+   await finishSignup();
+  }catch(e){msg("m27SignupMsg",e.message,true)}
+ };
+}
+async function finishSignup(){
+ const data=pendingSignup;if(!data)return;
+ if(data.role!=="citizen"){
+  const identityType=data.role==="merchant"?"business_owner_id":"national_id";
+  await Mersal.v4.submitIdentity(identityType,data.identityNumber);
+  await Mersal.api("professional.request_role",{role:data.role});
+  pendingSignup=null;
+  msg("m27SignupMsg","تم التحقق من رقم الجوال وإرسال الهوية وطلب الانضمام. سيبقى الحساب المهني بانتظار اعتماد الإدارة. يمكنك تسجيل الدخول إلى بوابة الكابتن أو المنشأة بعد الموافقة.");
+  await Mersal.db.auth.signOut();
+  return;
+ }
+ pendingSignup=null;
+ msg("m27SignupMsg","تم إنشاء حساب المواطن والمحفظة تلقائياً.");
+ if(window.refresh)await window.refresh();
+}
+function professionalJoin(){
+ if(!$("profile")||$("m27join"))return;
+ const box=document.createElement("div");box.id="m27join";box.className="card m27-tools";
+ box.innerHTML='<h3>انضم إلى شركاء مِرسال</h3><p>أدخل رقم هويتك أولاً. لا يتم تفعيل أي حساب مهني قبل مراجعة الإدارة.</p><label>رقم الهوية الوطنية (9 أرقام)</label><input id="m27JoinIdentity" inputmode="numeric" maxlength="9" placeholder="رقم الهوية"><div class="m27-grid"><button id="m27JoinCaptain" class="secondary">طلب حساب كابتن</button><button id="m27JoinMerchant" class="secondary">طلب حساب مطعم أو متجر</button></div><div id="m27JoinMsg" class="notice hidden"></div>';
+ $("profile").appendChild(box);
+ const send=async role=>{
+  const identity=$("m27JoinIdentity").value.replace(/[^0-9٠-٩۰-۹]/g,"");
+  if(!/^[0-9٠-٩۰-۹]{9}$/.test(identity))return msg("m27JoinMsg","أدخل رقم هوية صحيحاً مكوناً من 9 أرقام.",true);
+  try{
+   const identityType=role==="merchant"?"business_owner_id":"national_id";
+   await Mersal.v4.submitIdentity(identityType,identity);
+   await Mersal.api("professional.request_role",{role});
+   msg("m27JoinMsg","تم إرسال الهوية وطلب الانضمام. سيبقى الحساب بانتظار اعتماد الإدارة.");
+  }catch(e){msg("m27JoinMsg",e.message,true)}
+ };
+ $("m27JoinCaptain").onclick=()=>send("captain");$("m27JoinMerchant").onclick=()=>send("merchant");
+}
 function captain(){if(!$("ordersList")||$("m27offers"))return;const s=document.createElement("section");s.id="m27offers";s.className="card m27-tools";s.innerHTML='<div class="section-title"><h2>طلبات توصيل متاحة لك</h2><button id="m27offersRefresh" class="secondary">تحديث</button></div><div id="m27offersList" class="list"></div>';$("ordersList").parentElement.insertBefore(s,$("ordersList"));$("m27offersRefresh").onclick=load}
 function renderOffers(d){const h=$("m27offersList");if(!h)return;const a=d.dispatch_offers||[];h.innerHTML=a.length?a.map(o=>{const x=o.orders||{};return '<article class="item"><b>طلب #'+esc(x.order_number||o.order_id.slice(0,8))+' · '+esc(x.request_title||"توصيل")+'</b><p>الاستلام: '+esc(x.pickup_address||"—")+'</p><p>التسليم: '+esc(x.delivery_address||"—")+'</p><small>أجرة التوصيل: '+esc(x.delivery_fee||0)+' ₪</small><button data-m27accept="'+esc(o.order_id)+'">قبول الطلب</button></article>'}).join(""):'<div class="empty">لا توجد عروض متاحة حالياً.</div>';h.querySelectorAll("[data-m27accept]").forEach(b=>b.onclick=async()=>{try{b.disabled=true;await Mersal.api("captain.accept_dispatch",{order_id:b.dataset.m27accept});popup({title:"تم إسناد الطلب إليك",body:"تم قبول الطلب بنجاح.",data:{order_id:b.dataset.m27accept}});await load()}catch(e){msg("alert",e.message,true);b.disabled=false}})}
 async function xlsx(){if(window.XLSX)return window.XLSX;await new Promise((ok,no)=>{const s=document.createElement("script");s.src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js";s.onload=ok;s.onerror=no;document.head.appendChild(s)});return window.XLSX}
