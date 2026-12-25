@@ -90,7 +90,7 @@
       if(grouped.size>10)throw new Error("يمكن الطلب من 10 منشآت كحد أقصى في العملية الواحدة.");
       const orders=[...grouped.entries()].map(([business_id,items])=>({business_id,to_zone:zone,delivery_address:address,notes,items}));
       $("marketCheckout").disabled=true;
-      const result=await Mersal.api("citizen.create_multi_business_order",{orders,idempotency_key:crypto.randomUUID()});
+      const result=await Mersal.v4.createMultiBusinessOrder(orders,crypto.randomUUID());
       cart.clear();renderCart();$("marketCartPanel").classList.add("hidden");
       msg.textContent="تم إرسال "+(result.order_count||orders.length)+" طلب بنجاح. إجمالي الطلبات: "+money(result.total||0)+". تابع الحالة من قسم طلباتي.";
       msg.classList.remove("hidden");msg.classList.remove("error");msg.classList.add("success");
