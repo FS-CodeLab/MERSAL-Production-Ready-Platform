@@ -16,7 +16,7 @@
    if(!found?.user_id)throw new Error("لم نعثر على مستفيد لديه محفظة نشطة");
    const {data:{user}}=await Mersal.db.auth.getUser();if(found.user_id===user?.id)throw new Error("لا يمكنك التحويل إلى محفظتك نفسها");
    if(!await confirmTransfer(found.full_name,amount))return;
-   const result=await Mersal.api("wallet.transfer",{phone,amount,note,idempotency_key:crypto.randomUUID()});
+   const result=await Mersal.api("wallet.transfer",{phone,amount,note,expected_recipient_id:found.user_id,idempotency_key:crypto.randomUUID()});
    toast(result?.message||"تم تنفيذ التحويل بنجاح.");
    $("transferPhone").value="";$("transferAmount").value="";if($("transferNote"))$("transferNote").value="";
    if(window.refresh)await window.refresh();
