@@ -55,10 +55,20 @@
    modal.querySelector("#m27DecisionOk").onclick=()=>{const reason=modal.querySelector("#m27DecisionReason")?.value.trim()||"";if(needReason&&reason.length<5){modal.querySelector("#m27DecisionError").textContent="اكتب سبباً لا يقل عن 5 أحرف.";return;}finish({confirmed:true,reason});};
   });
  }
+ function askDeliveryCode(){
+  return new Promise(resolve=>{
+   const modal=document.createElement("div");modal.style.cssText="position:fixed;inset:0;z-index:100008;background:#020a16dd;display:flex;align-items:center;justify-content:center;padding:18px";
+   modal.innerHTML='<div style="width:min(420px,100%);background:#10243d;color:#fff;border:1px solid #c8ad70;border-radius:18px;padding:20px"><h3>التحقق من التسليم</h3><p>اطلب من العميل رمز التسليم الظاهر في حسابه ثم أدخله هنا.</p><input id="mersalDeliveryCodeInput" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="000000" style="width:100%;text-align:center;letter-spacing:5px;font-size:22px"><p id="mersalDeliveryCodeError" style="color:#e59b7c"></p><div style="display:flex;gap:8px;margin-top:14px"><button id="mersalDeliveryCodeConfirm">تحقق من الرمز</button><button id="mersalDeliveryCodeCancel" class="secondary">إلغاء</button></div></div>';
+   document.body.appendChild(modal);const input=modal.querySelector("#mersalDeliveryCodeInput");const finish=v=>{modal.remove();resolve(v);};
+   modal.querySelector("#mersalDeliveryCodeCancel").onclick=()=>finish(null);
+   modal.querySelector("#mersalDeliveryCodeConfirm").onclick=()=>{const code=input.value.replace(/\D/g,"");if(!/^\d{6}$/.test(code)){modal.querySelector("#mersalDeliveryCodeError").textContent="أدخل رمزاً مكوناً من 6 أرقام.";return;}finish(code);};
+   input.focus();
+  });
+ }
  async function changeStatus(id,status){
   let reason="";
   if(status==="rejected"){const result=await askDecision("رفض الطلب","سيتم تسجيل سبب الرفض وإشعار الأطراف.",true);if(!result.confirmed)return;reason=result.reason;}
-  if(status==="delivered"){const result=await askDecision("تأكيد التسليم","هل تم تسليم الطلب للعميل بنجاح، واستلام المبلغ إذا كان الدفع نقدياً؟",false);if(!result.confirmed)return;}
+  if(status==="delivered"){const code=await askDeliveryCode();if(!code)return;const verification=await Mersal.v4.verifyDeliveryCode(id,code);if(!verification?.success){toast("رمز التسليم غير صحيح. المحاولات المتبقية: "+Number(verification?.attempts_remaining??0),true);return;}}
   try{await Mersal.api("professional.update_order_status",{order_id:id,status,reason,cash_collected_confirmed:false});await load()}
   catch(e){toast(e.message||"تعذر تحديث حالة الطلب",true)}
  }
