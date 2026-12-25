@@ -66,7 +66,7 @@
       </div>
       <div id="v4DispatchZonesWrap" style="display:none"><h3>مناطق التوزيع</h3><div id="v4DispatchZones" class="v4-grid"></div></div>
       <div id="v4DispatchCaptainsWrap" style="display:none"><h3>الكباتن المتاحون</h3><div id="v4DispatchCaptains" class="v4-grid"></div></div>
-      <div class="v4-actions"><button id="v4DispatchSubmit">إرسال عروض التوصيل</button><button class="secondary" id="v4DispatchReload">تحديث البيانات</button></div>
+      <div class="v4-grid"><div><label>إسناد مباشر إلى كابتن</label><select id="v4DispatchDirectCaptain"><option value="">اختر كابتناً متاحاً</option></select><button class="secondary" id="v4DispatchDirectAssign">إسناد مباشر</button></div><div class="v4-actions"><button id="v4DispatchSubmit">إرسال عروض التوصيل</button><button class="secondary" id="v4DispatchReload">تحديث البيانات</button></div></div>
       <div id="v4DispatchMsg" class="notice hidden"></div>
       <h3 style="margin-top:16px">خريطة الكباتن المتاحين</h3>
       <div id="v4DispatchMap" style="height:320px;border-radius:14px;overflow:hidden;background:#e8edf2"></div>
@@ -102,6 +102,7 @@
     $("v4SupportClose").addEventListener("click",closeSupport);
     $("v4DispatchReload").addEventListener("click",loadDispatch);
     $("v4DispatchSubmit").addEventListener("click",dispatchOrder);
+    $("v4DispatchDirectAssign").addEventListener("click",directAssignCaptain);
     $("v4DispatchMode").addEventListener("change",renderDispatchMode);
     $("v4SupportAssign").addEventListener("click",assignSupport);
     $("v4ReleaseReload").addEventListener("click",loadReleases);
@@ -268,10 +269,18 @@
       ]);
       if(zones.error)throw zones.error;dispatchZonesCache=zones.data||[];dispatchCandidatesCache=captains||[];
       $("v4DispatchZones").innerHTML=dispatchZonesCache.map(z=>'<label class="v4-card"><input type="checkbox" data-dispatch-zone value="'+esc(z.id)+'"> '+esc(z.name)+'</label>').join("")||'<div class="v4-muted">لا توجد مناطق مفعلة.</div>';
+      $("v4DispatchDirectCaptain").innerHTML='<option value="">اختر كابتناً متاحاً</option>'+dispatchCandidatesCache.map(c=>'<option value="'+esc(c.id)+'">'+esc(c.full_name||c.phone||c.id)+'</option>').join("");
       $("v4DispatchCaptains").innerHTML=dispatchCandidatesCache.map(c=>'<label class="v4-card"><input type="checkbox" data-dispatch-captain value="'+esc(c.id)+'"> <b>'+esc(c.full_name||"كابتن")+'</b><div class="v4-muted">'+esc(c.phone||"")+' · '+(c.is_sharing?"موقع مباشر":"بدون مشاركة موقع")+'</div></label>').join("")||'<div class="v4-muted">لا يوجد كباتن متاحون حالياً. يجب على الكابتن تفعيل حالة التوفر.</div>';
       $("v4DispatchCandidates").innerHTML=dispatchCandidatesCache.map(c=>'<div class="v4-card"><b>'+esc(c.full_name||"كابتن")+'</b><div class="v4-muted">'+esc(c.phone||"")+' · '+(c.is_sharing?"موقع مباشر":"الموقع غير مشارك")+'</div></div>').join("");
       renderDispatchMode();await renderDispatchMap();status("v4DispatchMsg","تم تحديث الطلبات والكباتن المتاحين.");
     }catch(e){status("v4DispatchMsg","تعذر تحميل بيانات التوزيع: "+e.message,true);}
+  }
+  async function directAssignCaptain(){
+    const orderId=$("v4DispatchOrder").value,captainId=$("v4DispatchDirectCaptain").value;
+    if(!orderId||!captainId)return status("v4DispatchMsg","اختر الطلب والكابتن أولاً.",true);
+    const btn=$("v4DispatchDirectAssign");btn.disabled=true;
+    try{await Mersal.api("admin.assign_captain",{order_id:orderId,captain_id:captainId});status("v4DispatchMsg","تم إسناد الطلب مباشرة للكابتن.");await loadDispatch();}
+    catch(e){status("v4DispatchMsg","تعذر الإسناد المباشر: "+e.message,true);}finally{btn.disabled=false;}
   }
   async function dispatchOrder(){
     const orderId=$("v4DispatchOrder").value,mode=$("v4DispatchMode").value;
