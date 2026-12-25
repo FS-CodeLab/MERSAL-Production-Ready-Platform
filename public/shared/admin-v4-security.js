@@ -35,7 +35,7 @@
 
     [
       ["v4Permissions","صلاحيات الحسابات"],["v4Identity","توثيق الهوية"],
-      ["v4Support","مركز المحادثات"],["v4Releases","إصدارات التطبيق"]
+      ["v4Support","مركز المحادثات"],["v4Dispatch","التوزيع الذكي"],["v4Releases","إصدارات التطبيق"]
     ].forEach(([id,label])=>{
       const a=document.createElement("a");a.href="#"+id;a.textContent=label;a.dataset.v4tab=id;nav.appendChild(a);
     });
@@ -58,6 +58,19 @@
       <label>الرد</label><textarea id="v4SupportReply" rows="3" placeholder="اكتب الرد"></textarea><label>مرفقات</label><input id="v4SupportFiles" type="file" multiple accept="image/*,.pdf">
       <div class="v4-actions"><button id="v4SupportSend">إرسال</button><button class="secondary" id="v4SupportClose">إغلاق المحادثة</button></div>
       <div id="v4SupportMsg" class="notice hidden"></div></div></div>`);
+    addPanel("v4Dispatch","مركز التوزيع الذكي",`
+      <div class="v4-grid">
+        <div><label>الطلب المعلّق</label><select id="v4DispatchOrder"><option value="">تحميل الطلبات...</option></select></div>
+        <div><label>طريقة الإرسال</label><select id="v4DispatchMode"><option value="all">جميع الكباتن المتاحين</option><option value="limited">عدد محدد</option><option value="zones">مناطق محددة</option><option value="manual">اختيار كباتن يدوياً</option></select></div>
+        <div id="v4DispatchLimitWrap" style="display:none"><label>عدد الكباتن</label><input id="v4DispatchLimit" type="number" min="1" max="100" value="10"></div>
+      </div>
+      <div id="v4DispatchZonesWrap" style="display:none"><h3>مناطق التوزيع</h3><div id="v4DispatchZones" class="v4-grid"></div></div>
+      <div id="v4DispatchCaptainsWrap" style="display:none"><h3>الكباتن المتاحون</h3><div id="v4DispatchCaptains" class="v4-grid"></div></div>
+      <div class="v4-actions"><button id="v4DispatchSubmit">إرسال عروض التوصيل</button><button class="secondary" id="v4DispatchReload">تحديث البيانات</button></div>
+      <div id="v4DispatchMsg" class="notice hidden"></div>
+      <h3 style="margin-top:16px">خريطة الكباتن المتاحين</h3>
+      <div id="v4DispatchMap" style="height:320px;border-radius:14px;overflow:hidden;background:#e8edf2"></div>
+      <div id="v4DispatchCandidates" class="v4-list" style="margin-top:12px"></div>`);
     addPanel("v4Releases","إدارة إصدارات التطبيق",`
       <div class="v4-grid">
         <div><label>البوابة</label><select id="v4ReleasePortal"><option value="all">جميع البوابات</option><option value="citizen">المواطن</option><option value="captain">الكابتن</option><option value="merchant">المطعم / التاجر</option><option value="admin">الإدارة</option></select></div>
@@ -78,6 +91,7 @@
       history.replaceState(null,"","#"+a.dataset.v4tab);
       if(a.dataset.v4tab==="v4Identity")loadIdentities();
       if(a.dataset.v4tab==="v4Support")loadSupport();
+      if(a.dataset.v4tab==="v4Dispatch")loadDispatch();
       if(a.dataset.v4tab==="v4Releases")loadReleases();
     });
     $("v4PermUser").addEventListener("change",()=>loadPermissions($("v4PermUser").value));
@@ -86,12 +100,16 @@
     $("v4IdentityReload").addEventListener("click",loadIdentities);
     $("v4SupportSend").addEventListener("click",sendSupport);
     $("v4SupportClose").addEventListener("click",closeSupport);
+    $("v4DispatchReload").addEventListener("click",loadDispatch);
+    $("v4DispatchSubmit").addEventListener("click",dispatchOrder);
+    $("v4DispatchMode").addEventListener("change",renderDispatchMode);
     $("v4SupportAssign").addEventListener("click",assignSupport);
     $("v4ReleaseReload").addEventListener("click",loadReleases);
     $("v4ReleaseCreate").addEventListener("click",createRelease);
     if(!app.classList.contains("hidden"))loadPermissionUsers();
     if(location.hash==="#v4Identity"){$("v4Identity").classList.add("active");loadIdentities();}
     else if(location.hash==="#v4Support"){$("v4Support").classList.add("active");loadSupport();}
+    else if(location.hash==="#v4Dispatch"){$("v4Dispatch").classList.add("active");loadDispatch();}
     else if(location.hash==="#v4Releases"){$("v4Releases").classList.add("active");loadReleases();}
   }
 
@@ -216,6 +234,59 @@
     catch(e){status("v4SupportMsg","تعذر إغلاق المحادثة: "+e.message,true);}
   }
 
+  let dispatchCandidatesCache=[],dispatchZonesCache=[],dispatchMap=null,dispatchMarkers=[];
+  function renderDispatchMode(){
+    const mode=$("v4DispatchMode").value;
+    $("v4DispatchLimitWrap").style.display=mode==="limited"?"block":"none";
+    $("v4DispatchZonesWrap").style.display=mode==="zones"?"block":"none";
+    $("v4DispatchCaptainsWrap").style.display=mode==="manual"?"block":"none";
+  }
+  async function ensureDispatchMap(){
+    if(window.L)return;
+    await new Promise((resolve,reject)=>{
+      if(!document.querySelector('link[data-mersal-leaflet]')){const css=document.createElement("link");css.rel="stylesheet";css.href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css";css.dataset.mersalLeaflet="1";document.head.appendChild(css);}
+      const js=document.createElement("script");js.src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js";js.onload=resolve;js.onerror=()=>reject(new Error("تعذر تحميل مكتبة الخريطة"));document.head.appendChild(js);
+    });
+  }
+  async function renderDispatchMap(){
+    const el=$("v4DispatchMap");
+    try{await ensureDispatchMap();if(!dispatchMap){dispatchMap=L.map(el).setView([31.5,34.47],12);L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(dispatchMap);}
+      dispatchMarkers.forEach(m=>m.remove());dispatchMarkers=[];
+      const located=dispatchCandidatesCache.filter(c=>Number.isFinite(Number(c.latitude))&&Number.isFinite(Number(c.longitude)));
+      located.forEach(c=>dispatchMarkers.push(L.marker([Number(c.latitude),Number(c.longitude)]).addTo(dispatchMap).bindPopup("<b>"+esc(c.full_name||"كابتن")+"</b><br>"+esc(c.phone||"")+"<br>متاح")));
+      if(located.length)dispatchMap.fitBounds(L.featureGroup(dispatchMarkers).getBounds().pad(0.18));else dispatchMap.setView([31.5,34.47],12);
+      setTimeout(()=>dispatchMap.invalidateSize(),120);
+    }catch(e){el.innerHTML='<div style="padding:16px;color:#334">الخريطة غير متاحة حالياً. استخدم قائمة الكباتن أدناه.</div>';}
+  }
+  async function loadDispatch(){
+    try{
+      const d=await Mersal.api("dashboard"),orders=(d.orders||[]).filter(o=>o.status==="pending");
+      $("v4DispatchOrder").innerHTML='<option value="">اختر طلباً معلّقاً</option>'+orders.map(o=>'<option value="'+esc(o.id)+'">#'+esc(o.order_number||String(o.id).slice(0,8))+' · '+esc(o.total||"")+' ₪ · '+esc(o.merchant_name||o.merchant?.name||"منشأة")+'</option>').join("");
+      const [zones,captains]=await Promise.all([
+        Mersal.db.from("delivery_zones").select("id,name").eq("is_active",true).order("name"),
+        Mersal.v4.dispatchCandidates()
+      ]);
+      if(zones.error)throw zones.error;dispatchZonesCache=zones.data||[];dispatchCandidatesCache=captains||[];
+      $("v4DispatchZones").innerHTML=dispatchZonesCache.map(z=>'<label class="v4-card"><input type="checkbox" data-dispatch-zone value="'+esc(z.id)+'"> '+esc(z.name)+'</label>').join("")||'<div class="v4-muted">لا توجد مناطق مفعلة.</div>';
+      $("v4DispatchCaptains").innerHTML=dispatchCandidatesCache.map(c=>'<label class="v4-card"><input type="checkbox" data-dispatch-captain value="'+esc(c.id)+'"> <b>'+esc(c.full_name||"كابتن")+'</b><div class="v4-muted">'+esc(c.phone||"")+' · '+(c.is_sharing?"موقع مباشر":"بدون مشاركة موقع")+'</div></label>').join("")||'<div class="v4-muted">لا يوجد كباتن متاحون حالياً. يجب على الكابتن تفعيل حالة التوفر.</div>';
+      $("v4DispatchCandidates").innerHTML=dispatchCandidatesCache.map(c=>'<div class="v4-card"><b>'+esc(c.full_name||"كابتن")+'</b><div class="v4-muted">'+esc(c.phone||"")+' · '+(c.is_sharing?"موقع مباشر":"الموقع غير مشارك")+'</div></div>').join("");
+      renderDispatchMode();await renderDispatchMap();status("v4DispatchMsg","تم تحديث الطلبات والكباتن المتاحين.");
+    }catch(e){status("v4DispatchMsg","تعذر تحميل بيانات التوزيع: "+e.message,true);}
+  }
+  async function dispatchOrder(){
+    const orderId=$("v4DispatchOrder").value,mode=$("v4DispatchMode").value;
+    if(!orderId)return status("v4DispatchMsg","اختر الطلب أولاً.",true);
+    const zoneIds=[...$("v4DispatchZones").querySelectorAll("input:checked")].map(x=>x.value);
+    const captainIds=[...$("v4DispatchCaptains").querySelectorAll("input:checked")].map(x=>x.value);
+    const limit=Number($("v4DispatchLimit").value||0);
+    if(mode==="zones"&&!zoneIds.length)return status("v4DispatchMsg","اختر منطقة واحدة على الأقل.",true);
+    if(mode==="manual"&&!captainIds.length)return status("v4DispatchMsg","اختر كابتناً واحداً على الأقل.",true);
+    if(mode==="limited"&&!(limit>=1&&limit<=100))return status("v4DispatchMsg","أدخل عدداً بين 1 و100.",true);
+    const btn=$("v4DispatchSubmit");btn.disabled=true;
+    try{const result=await Mersal.api("admin.dispatch_order",{order_id:orderId,mode,limit:mode==="limited"?limit:null,zone_ids:mode==="zones"?zoneIds:[],captain_ids:mode==="manual"?captainIds:[]});
+      status("v4DispatchMsg","تم إرسال عروض التوصيل إلى "+Number(result?.notified_captains||0)+" كابتن.");await loadDispatch();
+    }catch(e){status("v4DispatchMsg","تعذر إرسال الطلب: "+e.message,true);}finally{btn.disabled=false;}
+  }
   async function loadReleases(){
     try{
       const rows=await Mersal.v4.adminReleases();
