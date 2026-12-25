@@ -2,7 +2,7 @@
  const $=id=>document.getElementById(id);
  const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
  const money=v=>new Intl.NumberFormat("ar-PS",{style:"currency",currency:"ILS"}).format(Number(v||0));
- const labels={pending:"بانتظار قبول المنشأة",accepted:"تم قبول الطلب",preparing:"قيد التجهيز",ready:"جاهز للاستلام",assigned:"تم إسناده لكابتن",picked_up:"استلمه الكابتن",on_the_way:"في الطريق",delivered:"تم التسليم",rejected:"مرفوض",cancelled:"ملغي"};
+ const labels={pending:"بانتظار قبول المنشأة",accepted:"تم قبول الطلب",preparing:"قيد التجهيز",ready_for_pickup:"جاهز للاستلام",assigned:"تم إسناده لكابتن",picked_up:"استلمه الكابتن",on_the_way:"في الطريق",delivered:"تم التسليم",rejected:"مرفوض",cancelled:"ملغي"};
  let data=null;
  async function load(){data=await Mersal.api("dashboard");render();}
  function render(){
@@ -17,24 +17,27 @@
  function renderBusiness(){
   const host=$("ordersList");if(!host)return;
   host.innerHTML=(data.orders||[]).length?data.orders.map(o=>{
-   const next=o.status==="pending"?"accepted":o.status==="accepted"?"preparing":o.status==="preparing"?"ready":null;
-   return '<article class="item"><strong>طلب '+esc(o.order_number||o.id.slice(0,8))+'</strong><small>'+esc(labels[o.status]||o.status)+' · '+new Date(o.created_at).toLocaleString("ar")+'</small><p>الإجمالي: '+money(o.total)+' · المستحق للمنشأة: '+money(o.merchant_due)+'</p><p>'+esc(o.delivery_address||"")+'</p>'+(next?'<div class="toolbar">'+statusButton(o,next,({accepted:"قبول الطلب",preparing:"بدء التجهيز",ready:"جاهز للاستلام"})[next])+(o.status==="pending"?statusButton(o,"rejected","رفض الطلب",'class="secondary"'):"")+'</div>':'')+'</article>';
+   const next=o.status==="pending"?"accepted":o.status==="accepted"?"preparing":o.status==="preparing"?"ready_for_pickup":null;
+   return '<article class="item"><strong>طلب '+esc(o.order_number||o.id.slice(0,8))+'</strong><small>'+esc(labels[o.status]||o.status)+' · '+new Date(o.created_at).toLocaleString("ar")+'</small><p>الإجمالي: '+money(o.total)+' · المستحق للمنشأة: '+money(o.merchant_due)+'</p><p>'+esc(o.delivery_address||"")+'</p>'+(next?'<div class="toolbar">'+statusButton(o,next,({accepted:"قبول الطلب",preparing:"بدء التجهيز",ready_for_pickup:"جاهز للاستلام"})[next])+(o.status==="pending"?statusButton(o,"rejected","رفض الطلب",'class="secondary"'):"")+'</div>':'')+'</article>';
   }).join(""):'<div class="empty">لا توجد طلبات واردة.</div>';
  }
  function renderCaptain(){
   const host=$("ordersList");if(!host)return;
-  host.innerHTML=(data.orders||[]).length?data.orders.map(o=>{
+  const offers=data.dispatch_offers||[];
+  const offerHtml=offers.map(x=>{const o=x.orders||{};return '<article class="item"><strong>عرض توصيل #'+esc(o.order_number||String(x.order_id||"").slice(0,8))+'</strong><small>طلب جاهز للاستلام · '+new Date(x.notified_at||Date.now()).toLocaleString("ar")+'</small><p>الاستلام: '+esc(o.pickup_address||"—")+'</p><p>التسليم: '+esc(o.delivery_address||"—")+'</p><p>أجرة التوصيل: '+money(o.delivery_fee)+'</p><button type="button" data-accept-dispatch="'+esc(x.order_id)+'">قبول عرض التوصيل</button></article>';}).join("");
+  const assignedHtml=(data.orders||[]).map(o=>{
    const next=o.status==="assigned"?"picked_up":o.status==="picked_up"?"on_the_way":o.status==="on_the_way"?"delivered":null;
-   const action=next?statusButton(o,next,({picked_up:"استلام الطلب من المنشأة",on_the_way:"بدء التوصيل",delivered:"تأكيد التسليم واستلام النقد"})[next]):"";
+   const action=next?statusButton(o,next,({picked_up:"استلام الطلب من المنشأة",on_the_way:"بدء التوصيل",delivered:"تأكيد التسليم"})[next]):"";
    return '<article class="item"><strong>توصيلة '+esc(o.order_number||o.id.slice(0,8))+'</strong><small>'+esc(labels[o.status]||o.status)+' · '+new Date(o.created_at).toLocaleString("ar")+'</small><p>أجرة التوصيل: '+money(o.delivery_fee)+' · مستحق الكابتن: '+money(o.captain_due??o.captain_earning)+'</p><p>'+esc(o.delivery_address||"")+'</p>'+action+'</article>';
-  }).join(""):'<div class="empty">لا توجد توصيلات مسندة إليك حالياً.</div>';
+  }).join("");
+  host.innerHTML=offerHtml+assignedHtml||'<div class="empty">لا توجد عروض أو توصيلات مسندة إليك حالياً.</div>';
  }
  function renderAdmin(){
   const host=$("ordersList");if(!host)return;
   const captains=(data.users||[]).filter(u=>(u.roles||[]).includes("captain")&&u.account_status==="active");
   host.innerHTML=(data.orders||[]).length?data.orders.map(o=>{
    const select='<select data-captain-for="'+esc(o.id)+'"><option value="">اختر كابتن معتمداً</option>'+captains.map(c=>'<option value="'+esc(c.id)+'">'+esc(c.full_name||c.phone||c.id)+'</option>').join("")+'</select>';
-   return '<article class="item"><strong>طلب '+esc(o.order_number||o.id.slice(0,8))+'</strong><small>'+esc(labels[o.status]||o.status)+' · '+new Date(o.created_at).toLocaleString("ar")+'</small><p>الإجمالي: '+money(o.total)+' · العنوان: '+esc(o.delivery_address||"—")+'</p>'+(o.status==="ready"&&!o.captain_id?select+'<button type="button" data-assign-order="'+esc(o.id)+'">إسناد الطلب للكابتن</button>':o.captain_id?'<span class="pill">تم إسناده</span>':"")+'</article>';
+   return '<article class="item"><strong>طلب '+esc(o.order_number||o.id.slice(0,8))+'</strong><small>'+esc(labels[o.status]||o.status)+' · '+new Date(o.created_at).toLocaleString("ar")+'</small><p>الإجمالي: '+money(o.total)+' · العنوان: '+esc(o.delivery_address||"—")+'</p>'+(o.status==="ready_for_pickup"&&!o.captain_id?select+'<button type="button" data-assign-order="'+esc(o.id)+'">إسناد الطلب للكابتن</button>':o.captain_id?'<span class="pill">تم إسناده</span>':"")+'</article>';
   }).join(""):'<div class="empty">لا توجد طلبات مسجلة حتى الآن.</div>';
  }
  function toast(message,error=false){
@@ -60,6 +63,8 @@
   catch(e){toast(e.message||"تعذر تحديث حالة الطلب",true)}
  }
  document.addEventListener("click",async e=>{
+  const dispatch=e.target.closest("[data-accept-dispatch]");
+  if(dispatch){dispatch.disabled=true;try{await Mersal.api("captain.accept_dispatch",{order_id:dispatch.dataset.acceptDispatch});toast("تم قبول عرض التوصيل وإسناد الطلب إليك.");await load();}catch(err){toast(err.message||"تعذر قبول عرض التوصيل",true);dispatch.disabled=false;}return;}
   const b=e.target.closest("[data-order-id]");
   if(b){await changeStatus(b.dataset.orderId,b.dataset.next);return}
   const a=e.target.closest("[data-assign-order]");
