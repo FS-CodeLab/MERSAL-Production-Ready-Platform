@@ -3,6 +3,7 @@
   let snapshot = null;
   let cart = new Map();
   const money = v => new Intl.NumberFormat("ar-PS",{style:"currency",currency:"ILS"}).format(Number(v||0));
+  const friendlyError=e=>{const m=String(e?.message||e||"");const map={insufficient_wallet_balance:"رصيد محفظتك المتاح لا يكفي لإتمام الطلب. اشحن المحفظة أو قلل قيمة السلة.",wallet_unavailable:"المحفظة غير متاحة حالياً.",merchant_unavailable:"المنشأة غير متاحة لاستقبال الطلب.",delivery_zone_unavailable:"منطقة التوصيل غير متاحة حالياً.",product_unavailable:"أحد المنتجات لم يعد متاحاً.",insufficient_product_stock:"الكمية المطلوبة غير متوفرة.",duplicate_product_in_checkout:"يوجد منتج مكرر في السلة.",invalid_status_transition:"لا يمكن إلغاء الطلب بعد قبول المنشأة.",not_authorized:"لا تملك صلاحية تنفيذ هذا الإجراء."};return map[m]||m||"حدث خطأ غير متوقع.";};
   const esc = s => String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   function ensureUI(){
     if($("mersalMarketTools")) return;
@@ -53,14 +54,28 @@
   }
   function renderOrders(){
     const host=$("ordersList");if(!host||!snapshot)return;
-    const stages=["pending","accepted","preparing","ready","assigned","picked_up","on_the_way","delivered"];
+    const stages=["pending","accepted","preparing","ready_for_pickup","assigned","picked_up","on_the_way","delivered"];
     const names=["استلام الطلب","قبول المنشأة","التجهيز","جاهز","إسناد الكابتن","الاستلام","في الطريق","التسليم"];
     host.innerHTML=(snapshot.orders||[]).length?(snapshot.orders||[]).map(o=>{
       const current=stages.indexOf(o.status),failed=["rejected","cancelled"].includes(o.status);
       const steps=failed?'<span class="pill">'+(o.status==="rejected"?"تم رفض الطلب":"تم إلغاء الطلب")+'</span>': '<div class="order-progress">'+names.map((n,i)=>'<span class="'+(i<=current?"done":"")+'">'+n+'</span>').join("")+'</div>';
-      const items=(o.order_items||[]).map(x=>esc(x.product_name_snapshot)+" × "+esc(x.quantity)).join("، ");
-      return '<article class="item"><strong>طلب '+esc(o.order_number||o.id.slice(0,8))+'</strong><small>'+new Date(o.created_at).toLocaleString("ar")+' · '+esc(o.status)+'</small>'+steps+'<p>'+items+'</p><p>الإجمالي: '+money(o.total)+' · التوصيل: '+money(o.delivery_fee)+'</p><p>'+esc(o.delivery_address||"")+'</p></article>';
+      const items=(o.order_items||[]).map(x=>esc(x.product_name||x.product_name_snapshot||"منتج")+" × "+esc(x.quantity)).join("، ");
+      return '<article class="item"><strong>طلب '+esc(o.order_number||o.id.slice(0,8))+'</strong><small>'+new Date(o.created_at).toLocaleString("ar")+' · '+esc(o.status)+'</small>'+steps+'<p>'+items+'</p><p>الإجمالي: '+money(o.total)+' · التوصيل: '+money(o.delivery_fee)+'</p><p>'+esc(o.delivery_address||"")+'</p>'+(["assigned","picked_up","on_the_way"].includes(o.status)?'<p data-delivery-code="'+esc(o.id)+'">جاري تحميل رمز التسليم...</p>':'')+(o.status==="pending"?'<button type="button" class="secondary" data-cancel-order="'+esc(o.id)+'">إلغاء الطلب</button>':'')+(o.status==="delivered"?'<button type="button" class="secondary" data-rate-order="'+esc(o.id)+'">تقييم الطلب</button>':'')+'</article>';
     }).join(""):'<div class="empty">لا توجد طلبات مسجلة حتى الآن.</div>';
+    loadDeliveryCodes();loadRatingStatus();
+  }
+  async function loadRatingStatus(){
+    for(const o of (snapshot?.orders||[]).filter(x=>x.status==="delivered")){const b=document.querySelector('[data-rate-order="'+CSS.escape(o.id)+'"]');if(!b)continue;try{const rated=await Mersal.v4.orderRatingStatus(o.id);if(rated){b.textContent="تم تقييم الطلب";b.disabled=true;}}catch(_){}}
+  }
+  async function openRatingModal(orderId){
+    const modal=document.createElement("div");modal.style.cssText="position:fixed;inset:0;z-index:100009;background:#020a16dd;display:flex;align-items:center;justify-content:center;padding:18px";
+    modal.innerHTML='<div style="width:min(460px,100%);background:#10243d;color:#fff;border:1px solid #c8ad70;border-radius:18px;padding:20px"><h3>تقييم تجربتك</h3><label>تقييم المنشأة</label><select id="m27MerchantRating"><option value="5">5 - ممتاز</option><option value="4">4 - جيد جداً</option><option value="3">3 - جيد</option><option value="2">2 - مقبول</option><option value="1">1 - ضعيف</option></select><label>تقييم الكابتن</label><select id="m27CaptainRating"><option value="5">5 - ممتاز</option><option value="4">4 - جيد جداً</option><option value="3">3 - جيد</option><option value="2">2 - مقبول</option><option value="1">1 - ضعيف</option></select><label>ملاحظتك (اختياري)</label><textarea id="m27RatingComment" rows="3"></textarea><p id="m27RatingError"></p><div style="display:flex;gap:8px;margin-top:12px"><button id="m27RatingSubmit">إرسال التقييم</button><button id="m27RatingCancel" class="secondary">إلغاء</button></div></div>';
+    document.body.appendChild(modal);modal.querySelector("#m27RatingCancel").onclick=()=>modal.remove();
+    modal.querySelector("#m27RatingSubmit").onclick=async()=>{const btn=modal.querySelector("#m27RatingSubmit");btn.disabled=true;try{await Mersal.v4.submitOrderRating(orderId,Number(modal.querySelector("#m27MerchantRating").value),Number(modal.querySelector("#m27CaptainRating").value),modal.querySelector("#m27RatingComment").value.trim());modal.remove();const msg=$("marketMessage");msg.textContent="شكراً لك، تم حفظ تقييمك.";msg.classList.remove("hidden","error");msg.classList.add("success");await enrich();}catch(e){modal.querySelector("#m27RatingError").textContent=e.message;btn.disabled=false;}};
+  }
+  async function loadDeliveryCodes(){
+    const active=(snapshot?.orders||[]).filter(o=>["assigned","picked_up","on_the_way"].includes(o.status));
+    for(const o of active){const el=document.querySelector('[data-delivery-code="'+CSS.escape(o.id)+'"]');if(!el)continue;try{const d=await Mersal.v4.getDeliveryCode(o.id);el.innerHTML='رمز التسليم الخاص بك: <strong style="letter-spacing:3px;font-size:20px">'+esc(d.code)+'</strong><small> · صالح حتى '+new Date(d.expires_at).toLocaleTimeString("ar")+'</small>';}catch(e){el.textContent="تعذر عرض رمز التسليم حالياً؛ تواصل مع الدعم إذا انتهت صلاحيته.";}}
   }
   function renderCart(){
     const entries=[...cart.values()], count=entries.reduce((s,x)=>s+x.quantity,0);
@@ -90,13 +105,29 @@
       if(grouped.size>10)throw new Error("يمكن الطلب من 10 منشآت كحد أقصى في العملية الواحدة.");
       const orders=[...grouped.entries()].map(([business_id,items])=>({business_id,to_zone:zone,delivery_address:address,notes,items}));
       $("marketCheckout").disabled=true;
-      const result=await Mersal.api("citizen.create_multi_business_order",{orders,idempotency_key:crypto.randomUUID()});
+      const result=await Mersal.v4.createMultiBusinessOrder(orders,crypto.randomUUID());
       cart.clear();renderCart();$("marketCartPanel").classList.add("hidden");
       msg.textContent="تم إرسال "+(result.order_count||orders.length)+" طلب بنجاح. إجمالي الطلبات: "+money(result.total||0)+". تابع الحالة من قسم طلباتي.";
       msg.classList.remove("hidden");msg.classList.remove("error");msg.classList.add("success");
       if(typeof window.refresh==="function")await window.refresh();
     }catch(e){msg.textContent=e.message||"تعذر إتمام الطلب";msg.classList.remove("hidden");msg.classList.add("error")}
     finally{$("marketCheckout").disabled=false}
+  }
+  async function cancelCitizenOrder(orderId){
+    const modal=document.createElement("div");modal.style.cssText="position:fixed;inset:0;z-index:100004;background:#020a16dd;display:flex;align-items:center;justify-content:center;padding:18px";
+    modal.innerHTML='<div style="width:min(460px,100%);background:#10243d;color:#fff;border:1px solid #c8ad70;border-radius:18px;padding:20px"><h3>إلغاء الطلب</h3><p>يمكن إلغاء الطلب قبل قبول المنشأة. بعد القبول لن يظهر خيار الإلغاء للمواطن.</p><label>سبب الإلغاء</label><select id="m27CancelReason" style="width:100%"><option value="غيرت رأيي">غيرت رأيي</option><option value="أدخلت بيانات غير صحيحة">أدخلت بيانات غير صحيحة</option><option value="طلبت بالخطأ">طلبت بالخطأ</option><option value="سبب آخر">سبب آخر</option></select><label>ملاحظة (اختياري)</label><textarea id="m27CancelNote" rows="2" style="width:100%"></textarea><p id="m27CancelError" style="color:#e59b7c"></p><div style="display:flex;gap:8px;margin-top:14px"><button id="m27CancelConfirm">تأكيد الإلغاء</button><button id="m27CancelBack" class="secondary">رجوع</button></div></div>';
+    document.body.appendChild(modal);
+    const close=()=>modal.remove();
+    modal.querySelector("#m27CancelBack").onclick=close;
+    modal.querySelector("#m27CancelConfirm").onclick=async()=>{
+      const btn=modal.querySelector("#m27CancelConfirm");btn.disabled=true;
+      const reason=modal.querySelector("#m27CancelReason").value+" "+modal.querySelector("#m27CancelNote").value.trim();
+      try{
+        const {error}=await Mersal.db.rpc("mersal_update_order_status",{p_order_id:orderId,p_status:"cancelled",p_note:reason.trim()});
+        if(error)throw error;
+        close();const msg=$("marketMessage");msg.textContent="تم إلغاء الطلب وتحرير المبلغ المحجوز في محفظتك.";msg.classList.remove("hidden","error");msg.classList.add("success");await enrich();
+      }catch(e){modal.querySelector("#m27CancelError").textContent=friendlyError(e)||"تعذر إلغاء الطلب";btn.disabled=false;}
+    };
   }
   async function enrich(){
     try{snapshot=await Mersal.api("dashboard");fillOptions();renderProducts();renderCart();renderOrders()}
@@ -111,5 +142,6 @@
     }
     if(window.Mersal)Mersal.session().then(s=>{if(s)enrich()});
   }
+  document.addEventListener("click",ev=>{const r=ev.target.closest("[data-rate-order]");if(r)openRatingModal(r.dataset.rateOrder);const b=ev.target.closest("[data-cancel-order]");if(b)cancelCitizenOrder(b.dataset.cancelOrder);});
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",start);else start();
 })();
