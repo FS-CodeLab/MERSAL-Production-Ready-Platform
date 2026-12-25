@@ -53,7 +53,7 @@
     addPanel("v4Support","مركز المحادثات والدعم",\`
       <div class="v4-two"><div><h3>المحادثات</h3><div id="v4SupportList" class="v4-list"></div></div>
       <div><h3 id="v4SupportTitle">اختر محادثة</h3><div id="v4SupportMessages" class="v4-list"></div>
-      <label>الرد</label><textarea id="v4SupportReply" rows="3" placeholder="اكتب الرد"></textarea>
+      <label>الرد</label><textarea id="v4SupportReply" rows="3" placeholder="اكتب الرد"></textarea><label>مرفقات</label><input id="v4SupportFiles" type="file" multiple accept="image/*,.pdf">
       <div class="v4-actions"><button id="v4SupportSend">إرسال</button><button class="secondary" id="v4SupportClose">إغلاق المحادثة</button></div>
       <div id="v4SupportMsg" class="notice hidden"></div></div></div>\`);
     addPanel("v4Releases","إدارة إصدارات التطبيق",\`
