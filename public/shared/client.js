@@ -58,6 +58,10 @@
     async deliveryProof(payload){const {data:{user}}=await db.auth.getUser();if(!user)throw new Error("يلزم تسجيل الدخول");const {data,error}=await db.from("order_delivery_proofs").insert({...payload,captain_id:user.id}).select().single();if(error)throw error;return data;},
     async stockMovement(payload){const {data:{user}}=await db.auth.getUser();if(!user)throw new Error("يلزم تسجيل الدخول");const {data,error}=await db.from("product_stock_movements").insert({...payload,actor_id:user.id}).select().single();if(error)throw error;return data;},
     async currentRelease(portal){const {data,error}=await db.from("app_releases").select("*").in("target_portal",[portal,"all"]).eq("status","published").order("published_at",{ascending:false}).limit(1);if(error)throw error;return data?.[0]||null;},
+    async adminReleases(){const {data,error}=await db.from("app_releases").select("*").order("created_at",{ascending:false}).limit(100);if(error)throw error;return data||[];},
+    async createRelease(payload){const {data:{user}}=await db.auth.getUser();if(!user)throw new Error("يلزم تسجيل الدخول");const {data,error}=await db.from("app_releases").insert({...payload,created_by:user.id,status:"draft",deployment_ready:!!payload.deployment_ready}).select().single();if(error)throw error;return data;},
+    async publishRelease(id){return this.rpc("admin_publish_release",{p_release_id:id});},
+    async markSupportRead(conversationId){const {data,error}=await db.from("support_messages").update({read_at:new Date().toISOString()}).eq("conversation_id",conversationId).neq("sender_user_id",(await db.auth.getUser()).data.user.id);if(error)throw error;return data;},
     async registerInstall(portal,version,deviceId){const {data:{user}}=await db.auth.getUser();const {error}=await db.from("app_update_installations").upsert({user_id:user?.id||null,target_portal:portal,version,device_id:deviceId,last_seen_at:new Date().toISOString()},{onConflict:"target_portal,device_id"});if(error)throw error;}
   };
   window.Mersal={db,api,normalizePhone,v4,
