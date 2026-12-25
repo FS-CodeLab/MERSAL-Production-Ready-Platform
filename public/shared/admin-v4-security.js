@@ -48,7 +48,7 @@
       <div id="v4PermMsg" class="notice hidden"></div>\`);
     addPanel("v4Identity","مراجعة الهويات",\`
       <p class="v4-muted">لا تظهر أرقام الهوية كاملة. يعرض النظام آخر أربعة أرقام فقط.</p>
-      <div class="v4-actions"><button id="v4IdentityReload">تحديث القائمة</button></div>
+      <label>سبب المراجعة</label><input id="v4IdentityReason" placeholder="اكتب سبب القرار، 5 أحرف على الأقل"><div class="v4-actions"><button id="v4IdentityReload">تحديث القائمة</button></div>
       <div id="v4IdentityList" class="v4-list"></div><div id="v4IdentityMsg" class="notice hidden"></div>\`);
     addPanel("v4Support","مركز المحادثات والدعم",\`
       <div class="v4-two"><div><h3>المحادثات</h3><div id="v4SupportList" class="v4-list"></div></div>
@@ -86,7 +86,7 @@
     $("v4SupportClose").addEventListener("click",closeSupport);
     $("v4ReleaseReload").addEventListener("click",loadReleases);
     $("v4ReleaseCreate").addEventListener("click",createRelease);
-    loadPermissionUsers();
+    if(!app.classList.contains("hidden"))loadPermissionUsers();
     if(location.hash==="#v4Identity"){$("v4Identity").classList.add("active");loadIdentities();}
     else if(location.hash==="#v4Support"){$("v4Support").classList.add("active");loadSupport();}
     else if(location.hash==="#v4Releases"){$("v4Releases").classList.add("active");loadReleases();}
@@ -146,12 +146,12 @@
     }catch(e){status("v4IdentityMsg","تعذر تحميل الهويات: "+e.message,true);}
   }
   async function reviewIdentity(userId,type,approve){
-    const reason=prompt("اكتب سبب قرار المراجعة (مطلوب):");if(!reason||reason.trim().length<5)return;
+    const reason=$("v4IdentityReason").value.trim();if(reason.length<5)return status("v4IdentityMsg","اكتب سبب المراجعة أولاً (5 أحرف على الأقل).",true);
     try{await Mersal.v4.reviewIdentity(userId,type,approve,reason);status("v4IdentityMsg",approve?"تم اعتماد الهوية.":"تم رفض الهوية.");await loadIdentities();}
     catch(e){status("v4IdentityMsg","تعذر تنفيذ المراجعة: "+e.message,true);}
   }
   async function reviewIdentityChange(id,approve){
-    const reason=prompt("اكتب سبب قرار مراجعة التغيير:");if(!reason||reason.trim().length<5)return;
+    const reason=$("v4IdentityReason").value.trim();if(reason.length<5)return status("v4IdentityMsg","اكتب سبب المراجعة أولاً (5 أحرف على الأقل).",true);
     try{await Mersal.v4.reviewIdentityChange(id,approve,reason);status("v4IdentityMsg","تم تحديث طلب تصحيح الهوية.");await loadIdentities();}
     catch(e){status("v4IdentityMsg","تعذر تنفيذ المراجعة: "+e.message,true);}
   }
@@ -201,7 +201,8 @@
     catch(e){status("v4ReleaseMsg","تعذر إنشاء الإصدار: "+e.message,true);}
   }
 
-  const observer=new MutationObserver(()=>{if($("app")&&!$("app").classList.contains("hidden"))setup();});
+  let permissionUsersLoaded=false;
+  const observer=new MutationObserver(()=>{if($("app")&&!$("app").classList.contains("hidden")){setup();if(!permissionUsersLoaded){permissionUsersLoaded=true;loadPermissionUsers();}}});
   window.addEventListener("DOMContentLoaded",()=>{const app=$("app");if(app)observer.observe(app,{attributes:true,attributeFilter:["class"]});setup();});
-  window.addEventListener("load",()=>setTimeout(setup,250));
+  window.addEventListener("load",()=>setTimeout(()=>{setup();if($("app")&&!$("app").classList.contains("hidden")&&!permissionUsersLoaded){permissionUsersLoaded=true;loadPermissionUsers();}},250));
 })();
