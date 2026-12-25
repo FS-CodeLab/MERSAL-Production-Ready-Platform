@@ -56,6 +56,15 @@
   window.__reviewApplicationV4=(userId,role,approved)=>open("application",userId,approved===true,role);
   window.__reviewTopupV4=(id,approved)=>open("topup",id,approved===true);
   window.__reviewWithdrawalV4=(id,paid)=>open("withdrawal",id,paid===true);
+  window.openReceipt=async(encodedPath)=>{
+    try{
+      const path=decodeURIComponent(encodedPath||"");if(!path)throw new Error("لا يوجد مرفق إيصال لهذا الطلب");
+      const {data,error}=await Mersal.db.storage.from("topup-receipts").createSignedUrl(path,3600);if(error)throw error;
+      const modal=document.createElement("div");modal.style.cssText="position:fixed;inset:0;z-index:100005;background:#020a16dd;display:flex;align-items:center;justify-content:center;padding:18px";
+      modal.innerHTML='<div style="width:min(420px,100%);background:#10243d;color:#fff;border:1px solid #c8ad70;border-radius:18px;padding:20px"><h3>إيصال الشحن</h3><p>الرابط مؤقت وصالح لمدة ساعة.</p><a href="'+String(data.signedUrl).replace(/&/g,"&amp;").replace(/"/g,"&quot;")+'" target="_blank" rel="noopener">فتح الإيصال في نافذة جديدة</a><div style="margin-top:16px"><button id="mersalReceiptClose">إغلاق</button></div></div>';
+      document.body.appendChild(modal);modal.querySelector("#mersalReceiptClose").onclick=()=>modal.remove();
+    }catch(e){const a=document.getElementById("alert");if(a){a.textContent=e.message;a.classList.remove("hidden");a.classList.add("error");}}
+  };
   window.reviewTopup=(id,approved)=>open("topup",id,approved===true);
   window.reviewWithdrawal=(id,paid)=>open("withdrawal",id,paid===true);
 })();
