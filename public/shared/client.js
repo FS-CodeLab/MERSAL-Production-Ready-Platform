@@ -28,6 +28,7 @@
       }
     }
     const adminActions={
+      "professional.update_order_status":()=>callRpc("mersal_update_order_status",{p_order_id:payload.order_id,p_status:payload.status,p_note:payload.reason||payload.note||null}),
       "admin.upsert_delivery_zone":()=>callRpc("admin_upsert_delivery_zone",{p_name:payload.name,p_active:payload.active!==false}),
       "admin.set_delivery_zone_status":()=>callRpc("admin_set_delivery_zone_status",{p_zone_id:payload.id,p_active:payload.active===true}),
       "admin.upsert_delivery_price":()=>callRpc("admin_upsert_delivery_price",{p_from_zone:payload.from_zone,p_to_zone:payload.to_zone,p_price:Number(payload.price),p_minimum_fee:Number(payload.minimum_fee),p_included_km:Number(payload.included_km),p_extra_km_rate:Number(payload.extra_km_rate),p_active:payload.active!==false}),
