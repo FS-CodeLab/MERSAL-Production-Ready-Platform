@@ -89,6 +89,8 @@
     async submitIdentity(identityType,identityNumber){return this.rpc("submit_identity",{p_identity_type:identityType,p_identity_number:String(identityNumber||"").trim()});},
     async requestIdentityChange(identityType,identityNumber,reason){return this.rpc("request_identity_change",{p_identity_type:identityType,p_identity_number:String(identityNumber||"").trim(),p_reason:reason});},
     async identityStatus(){return this.rpc("get_my_identity_status",{});},
+    async blockUser(userId,phone,reason){return this.rpc("admin_block_user",{p_user_id:userId,p_phone:phone,p_reason:reason});},
+    async unblockUser(userId){return this.rpc("admin_unblock_user",{p_user_id:userId});},
     async setEmployeeRole(userId,approved,reason){return this.rpc("admin_assign_employee_role",{p_user_id:userId,p_approved:approved===true,p_reason:reason});},
     async adminPermissions(userId){return this.rpc("admin_list_user_permissions",{p_user_id:userId});},
     async setPermission(userId,permissionKey,effect,reason){return this.rpc("admin_set_user_permission",{p_user_id:userId,p_permission_key:permissionKey,p_effect:effect,p_reason:reason});},
