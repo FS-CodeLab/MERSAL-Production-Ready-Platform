@@ -5,7 +5,7 @@
   const status = (id, message, error=false) => {
     const el=$(id); if(!el)return; el.textContent=message; el.classList.remove("hidden"); el.classList.toggle("error",!!error);
   };
-  let currentPermissionUser=null, currentConversation=null, supportChannel=null;
+  let currentPermissionUser=null, currentConversation=null, supportChannel=null, supportAgentsCache=[], supportConversations=[];
   const styles = document.createElement("style");
   styles.textContent = `
     .v4-panel{display:none;margin:18px 0;padding:18px;border:1px solid rgba(212,175,55,.22);border-radius:18px;background:rgba(8,22,43,.7)}
@@ -54,7 +54,7 @@
       <div id="v4IdentityList" class="v4-list"></div><div id="v4IdentityMsg" class="notice hidden"></div>`);
     addPanel("v4Support","مركز المحادثات والدعم",`
       <div class="v4-two"><div><h3>المحادثات</h3><div id="v4SupportList" class="v4-list"></div></div>
-      <div><h3 id="v4SupportTitle">اختر محادثة</h3><div id="v4SupportMessages" class="v4-list"></div>
+      <div><h3 id="v4SupportTitle">اختر محادثة</h3><div class="v4-grid"><div><label>الموظف المسؤول</label><select id="v4SupportAssignee"><option value="">غير معيّن</option></select></div><div><label>الأولوية</label><select id="v4SupportPriority"><option value="low">منخفضة</option><option value="normal" selected>عادية</option><option value="high">عالية</option><option value="urgent">عاجلة</option></select></div></div><button class="secondary" id="v4SupportAssign">تعيين المحادثة</button><div id="v4SupportMessages" class="v4-list"></div>
       <label>الرد</label><textarea id="v4SupportReply" rows="3" placeholder="اكتب الرد"></textarea><label>مرفقات</label><input id="v4SupportFiles" type="file" multiple accept="image/*,.pdf">
       <div class="v4-actions"><button id="v4SupportSend">إرسال</button><button class="secondary" id="v4SupportClose">إغلاق المحادثة</button></div>
       <div id="v4SupportMsg" class="notice hidden"></div></div></div>`);
@@ -86,6 +86,7 @@
     $("v4IdentityReload").addEventListener("click",loadIdentities);
     $("v4SupportSend").addEventListener("click",sendSupport);
     $("v4SupportClose").addEventListener("click",closeSupport);
+    $("v4SupportAssign").addEventListener("click",assignSupport);
     $("v4ReleaseReload").addEventListener("click",loadReleases);
     $("v4ReleaseCreate").addEventListener("click",createRelease);
     if(!app.classList.contains("hidden"))loadPermissionUsers();
@@ -184,18 +185,24 @@
   async function loadSupport(){
     try{
       const rows=await Mersal.v4.supportList();
+      supportConversations=rows;if(!supportAgentsCache.length){supportAgentsCache=await Mersal.v4.supportAgents();$("v4SupportAssignee").innerHTML='<option value="">غير معيّن</option>'+supportAgentsCache.map(a=>'<option value="'+esc(a.id)+'">'+esc(a.full_name||a.phone||a.id)+'</option>').join("");}
       $("v4SupportList").innerHTML=rows.map(c=>`<button class="v4-card" data-support-id="${esc(c.id)}" style="text-align:right;width:100%"><b>${esc(c.subject)}</b><div class="v4-muted">${esc(c.status)} · ${esc(c.priority)} · ${new Date(c.updated_at).toLocaleString("ar")}</div></button>`).join("")||'<div class="v4-card">لا توجد محادثات.</div>';
       $("v4SupportList").querySelectorAll("[data-support-id]").forEach(b=>b.addEventListener("click",()=>openSupport(b.dataset.supportId,b.querySelector("b").textContent)));
     }catch(e){status("v4SupportMsg","تعذر تحميل المحادثات: "+e.message,true);}
   }
   async function openSupport(id,title){
-    currentConversation=id;$("v4SupportTitle").textContent=title;
+    currentConversation=id;$("v4SupportTitle").textContent=title;const selected=supportConversations.find(c=>c.id===id);$("v4SupportAssignee").value=selected?.assigned_to||"";$("v4SupportPriority").value=selected?.priority||"normal";
     try{
       const rows=await Mersal.v4.supportMessages(id),rendered=[];
       for(const m of rows){let links="";for(const a of (Array.isArray(m.attachments)?m.attachments:[])){try{const {data,error}=await Mersal.db.storage.from("support-attachments").createSignedUrl(a.path,3600);if(!error)links+='<p><a href="'+esc(data.signedUrl)+'" target="_blank" rel="noopener">'+esc(a.name||"مرفق")+'</a></p>';}catch(_){}}rendered.push(`<div class="v4-card"><div>${esc(m.body)}</div>${links}<div class="v4-muted">${new Date(m.created_at).toLocaleString("ar")}</div></div>`);}
       $("v4SupportMessages").innerHTML=rendered.join("")||'<div class="v4-muted">لا توجد رسائل بعد.</div>';
       await loadSupport();
     }catch(e){status("v4SupportMsg","تعذر تحميل الرسائل: "+e.message,true);}
+  }
+  async function assignSupport(){
+    if(!currentConversation)return status("v4SupportMsg","اختر محادثة أولاً.",true);
+    try{await Mersal.v4.assignSupport(currentConversation,$("v4SupportAssignee").value,$("v4SupportPriority").value);status("v4SupportMsg","تم تحديث الموظف المسؤول والأولوية.");await loadSupport();}
+    catch(e){status("v4SupportMsg","تعذر تعيين المحادثة: "+e.message,true);}
   }
   async function sendSupport(){
     if(!currentConversation)return status("v4SupportMsg","اختر محادثة أولاً.",true);
