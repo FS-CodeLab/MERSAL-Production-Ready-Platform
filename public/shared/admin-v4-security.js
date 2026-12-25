@@ -7,7 +7,7 @@
   };
   let currentPermissionUser=null, currentConversation=null, supportChannel=null;
   const styles = document.createElement("style");
-  styles.textContent = \`
+  styles.textContent = `
     .v4-panel{display:none;margin:18px 0;padding:18px;border:1px solid rgba(212,175,55,.22);border-radius:18px;background:rgba(8,22,43,.7)}
     .v4-panel.active{display:block}.v4-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
     .v4-row{display:grid;grid-template-columns:minmax(180px,1fr) 150px;gap:12px;align-items:center;padding:12px;border-bottom:1px solid rgba(255,255,255,.08)}
@@ -15,7 +15,7 @@
     .v4-list{display:grid;gap:10px;margin-top:14px}.v4-card{border:1px solid rgba(255,255,255,.1);border-radius:14px;padding:13px;background:rgba(255,255,255,.035)}
     .v4-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.v4-muted{opacity:.68;font-size:12px}
     .v4-two{display:grid;grid-template-columns:1fr 1fr;gap:10px}@media(max-width:700px){.v4-two{grid-template-columns:1fr}.v4-row{grid-template-columns:1fr}}
-  \`;
+  `;
   document.head.appendChild(styles);
 
   function addPanel(id,title,html){
@@ -39,7 +39,7 @@
     ].forEach(([id,label])=>{
       const a=document.createElement("a");a.href="#"+id;a.textContent=label;a.dataset.v4tab=id;nav.appendChild(a);
     });
-    addPanel("v4Permissions","مركز الصلاحيات التفصيلية",\`
+    addPanel("v4Permissions","مركز الصلاحيات التفصيلية",`
       <div class="v4-grid">
         <div><label>الحساب المستهدف</label><select id="v4PermUser"><option value="">تحميل الحسابات...</option></select></div>
         <div><label>سبب التعديل (إلزامي)</label><input id="v4PermReason" placeholder="سبب واضح لا يقل عن 5 أحرف"></div>
@@ -47,18 +47,18 @@
       <div id="v4PermUserInfo" class="v4-muted" style="margin:12px 0"></div><div id="v4EmployeeRoleControls" class="v4-actions"></div>
       <div id="v4PermList" class="v4-list"></div>
       <div class="v4-actions"><button id="v4PermSave">حفظ تغييرات الصلاحيات</button><button class="secondary" id="v4PermReload">إعادة تحميل</button></div>
-      <div id="v4PermMsg" class="notice hidden"></div>\`);
-    addPanel("v4Identity","مراجعة الهويات",\`
+      <div id="v4PermMsg" class="notice hidden"></div>`);
+    addPanel("v4Identity","مراجعة الهويات",`
       <p class="v4-muted">لا تظهر أرقام الهوية كاملة. يعرض النظام آخر أربعة أرقام فقط.</p>
       <label>سبب المراجعة</label><input id="v4IdentityReason" placeholder="اكتب سبب القرار، 5 أحرف على الأقل"><div class="v4-actions"><button id="v4IdentityReload">تحديث القائمة</button></div>
-      <div id="v4IdentityList" class="v4-list"></div><div id="v4IdentityMsg" class="notice hidden"></div>\`);
-    addPanel("v4Support","مركز المحادثات والدعم",\`
+      <div id="v4IdentityList" class="v4-list"></div><div id="v4IdentityMsg" class="notice hidden"></div>`);
+    addPanel("v4Support","مركز المحادثات والدعم",`
       <div class="v4-two"><div><h3>المحادثات</h3><div id="v4SupportList" class="v4-list"></div></div>
       <div><h3 id="v4SupportTitle">اختر محادثة</h3><div id="v4SupportMessages" class="v4-list"></div>
       <label>الرد</label><textarea id="v4SupportReply" rows="3" placeholder="اكتب الرد"></textarea><label>مرفقات</label><input id="v4SupportFiles" type="file" multiple accept="image/*,.pdf">
       <div class="v4-actions"><button id="v4SupportSend">إرسال</button><button class="secondary" id="v4SupportClose">إغلاق المحادثة</button></div>
-      <div id="v4SupportMsg" class="notice hidden"></div></div></div>\`);
-    addPanel("v4Releases","إدارة إصدارات التطبيق",\`
+      <div id="v4SupportMsg" class="notice hidden"></div></div></div>`);
+    addPanel("v4Releases","إدارة إصدارات التطبيق",`
       <div class="v4-grid">
         <div><label>البوابة</label><select id="v4ReleasePortal"><option value="all">جميع البوابات</option><option value="citizen">المواطن</option><option value="captain">الكابتن</option><option value="merchant">المطعم / التاجر</option><option value="admin">الإدارة</option></select></div>
         <div><label>رقم الإصدار</label><input id="v4ReleaseVersion" placeholder="4.1.0"></div>
@@ -69,7 +69,7 @@
       <label><input id="v4ReleaseMandatory" type="checkbox" style="width:auto"> تحديث إلزامي بعد التحقق من النشر</label>
       <div class="v4-actions"><button id="v4ReleaseCreate">إنشاء مسودة إصدار</button><button class="secondary" id="v4ReleaseReload">تحديث القائمة</button></div>
       <p class="v4-muted">لا يمكن نشر إصدار قبل التحقق الفعلي من نشر Vercel ورابطه؛ إنشاء المسودة لا يفرض تحديثاً على المستخدمين.</p>
-      <div id="v4ReleaseList" class="v4-list"></div><div id="v4ReleaseMsg" class="notice hidden"></div>\`);
+      <div id="v4ReleaseList" class="v4-list"></div><div id="v4ReleaseMsg" class="notice hidden"></div>`);
 
     nav.addEventListener("click",ev=>{
       const a=ev.target.closest("a[data-v4tab]");if(!a)return;
@@ -122,7 +122,7 @@
       $("v4PermList").innerHTML=(d.permissions||[]).map(p=>{
         const ov=overrides.get(p.permission_key);const def=defaults.has(p.permission_key)||defaults.has("*")||roles.includes("admin");
         const value=ov?.effect||"inherit";
-        return \`<div class="v4-row" data-key="\${esc(p.permission_key)}"><div><b>\${esc(p.description)}</b><small>\${esc(p.permission_key)} · \${esc(p.risk_level)}</small><span class="v4-muted">\${def?"مسموحة حسب الدور":"غير مفعلة افتراضياً"} \${ov?"· يوجد استثناء":" "}</span></div><select class="v4-effect"><option value="inherit" \${value==="inherit"?"selected":""}>حسب الدور</option><option value="allow" \${value==="allow"?"selected":""}>سماح صريح</option><option value="deny" \${value==="deny"?"selected":""}>منع صريح</option></select></div>\`;
+        return `<div class="v4-row" data-key="${esc(p.permission_key)}"><div><b>${esc(p.description)}</b><small>${esc(p.permission_key)} · ${esc(p.risk_level)}</small><span class="v4-muted">${def?"مسموحة حسب الدور":"غير مفعلة افتراضياً"} ${ov?"· يوجد استثناء":" "}</span></div><select class="v4-effect"><option value="inherit" ${value==="inherit"?"selected":""}>حسب الدور</option><option value="allow" ${value==="allow"?"selected":""}>سماح صريح</option><option value="deny" ${value==="deny"?"selected":""}>منع صريح</option></select></div>`;
       }).join("");
       status("v4PermMsg","تم تحميل مصفوفة الصلاحيات.",false);
     }catch(e){status("v4PermMsg","تعذر تحميل الصلاحيات: "+e.message,true);}
@@ -148,8 +148,8 @@
     try{
       const d=await Mersal.v4.adminIdentities();const identities=d.identities||[],changes=d.changes||[],documents=d.documents||[];
       const rows=[];
-      identities.forEach(x=>rows.push(\`<div class="v4-card"><b>\${esc(x.full_name||"حساب غير مسمى")}</b><div class="v4-muted">\${esc(x.phone||"")} · \${esc(x.identity_type)} · ****\${esc(x.last4)} · \${esc(x.status)}</div><div class="v4-actions"><button data-identity-user="\${esc(x.user_id)}" data-identity-type="\${esc(x.identity_type)}" data-identity-approve="1">اعتماد الهوية</button><button class="secondary" data-identity-user="\${esc(x.user_id)}" data-identity-type="\${esc(x.identity_type)}" data-identity-approve="0">رفض</button></div></div>\`));
-      changes.forEach(x=>rows.push(\`<div class="v4-card"><b>طلب تصحيح هوية · \${esc(x.full_name||"")}</b><div class="v4-muted">\${esc(x.phone||"")} · ****\${esc(x.new_last4)} · \${esc(x.reason||"")}</div><div class="v4-actions"><button data-identity-change="\${esc(x.id)}" data-identity-approve="1">اعتماد التغيير</button><button class="secondary" data-identity-change="\${esc(x.id)}" data-identity-approve="0">رفض التغيير</button></div></div>\`));
+      identities.forEach(x=>rows.push(`<div class="v4-card"><b>${esc(x.full_name||"حساب غير مسمى")}</b><div class="v4-muted">${esc(x.phone||"")} · ${esc(x.identity_type)} · ****${esc(x.last4)} · ${esc(x.status)}</div><div class="v4-actions"><button data-identity-user="${esc(x.user_id)}" data-identity-type="${esc(x.identity_type)}" data-identity-approve="1">اعتماد الهوية</button><button class="secondary" data-identity-user="${esc(x.user_id)}" data-identity-type="${esc(x.identity_type)}" data-identity-approve="0">رفض</button></div></div>`));
+      changes.forEach(x=>rows.push(`<div class="v4-card"><b>طلب تصحيح هوية · ${esc(x.full_name||"")}</b><div class="v4-muted">${esc(x.phone||"")} · ****${esc(x.new_last4)} · ${esc(x.reason||"")}</div><div class="v4-actions"><button data-identity-change="${esc(x.id)}" data-identity-approve="1">اعتماد التغيير</button><button class="secondary" data-identity-change="${esc(x.id)}" data-identity-approve="0">رفض التغيير</button></div></div>`));
       documents.forEach(x=>rows.push(`<div class="v4-card"><b>مستند هوية · ${esc(x.full_name||"")}</b><div class="v4-muted">${esc(x.phone||"")} · ${esc(x.identity_type)} · ${esc(x.document_side)} · ${Math.round(Number(x.file_size||0)/1024)} KB</div><div class="v4-actions"><button class="secondary" data-identity-doc-view="${esc(x.storage_path)}">عرض المستند</button><button data-identity-doc="${esc(x.id)}" data-identity-approve="1">اعتماد المستند</button><button class="secondary" data-identity-doc="${esc(x.id)}" data-identity-approve="0">رفض المستند</button></div></div>`));
       $("v4IdentityList").innerHTML=rows.join("")||'<div class="v4-card">لا توجد هويات بانتظار المراجعة.</div>';
       $("v4IdentityList").querySelectorAll("button[data-identity-user]").forEach(b=>b.addEventListener("click",()=>reviewIdentity(b.dataset.identityUser,b.dataset.identityType,b.dataset.identityApprove==="1")));
@@ -184,7 +184,7 @@
   async function loadSupport(){
     try{
       const rows=await Mersal.v4.supportList();
-      $("v4SupportList").innerHTML=rows.map(c=>\`<button class="v4-card" data-support-id="\${esc(c.id)}" style="text-align:right;width:100%"><b>\${esc(c.subject)}</b><div class="v4-muted">\${esc(c.status)} · \${esc(c.priority)} · \${new Date(c.updated_at).toLocaleString("ar")}</div></button>\`).join("")||'<div class="v4-card">لا توجد محادثات.</div>';
+      $("v4SupportList").innerHTML=rows.map(c=>`<button class="v4-card" data-support-id="${esc(c.id)}" style="text-align:right;width:100%"><b>${esc(c.subject)}</b><div class="v4-muted">${esc(c.status)} · ${esc(c.priority)} · ${new Date(c.updated_at).toLocaleString("ar")}</div></button>`).join("")||'<div class="v4-card">لا توجد محادثات.</div>';
       $("v4SupportList").querySelectorAll("[data-support-id]").forEach(b=>b.addEventListener("click",()=>openSupport(b.dataset.supportId,b.querySelector("b").textContent)));
     }catch(e){status("v4SupportMsg","تعذر تحميل المحادثات: "+e.message,true);}
   }
@@ -192,7 +192,7 @@
     currentConversation=id;$("v4SupportTitle").textContent=title;
     try{
       const rows=await Mersal.v4.supportMessages(id);
-      $("v4SupportMessages").innerHTML=rows.map(m=>\`<div class="v4-card"><div>\${esc(m.body)}</div><div class="v4-muted">\${new Date(m.created_at).toLocaleString("ar")}</div></div>\`).join("")||'<div class="v4-muted">لا توجد رسائل بعد.</div>';
+      $("v4SupportMessages").innerHTML=rows.map(m=>`<div class="v4-card"><div>${esc(m.body)}</div><div class="v4-muted">${new Date(m.created_at).toLocaleString("ar")}</div></div>`).join("")||'<div class="v4-muted">لا توجد رسائل بعد.</div>';
       await loadSupport();
     }catch(e){status("v4SupportMsg","تعذر تحميل الرسائل: "+e.message,true);}
   }
@@ -211,7 +211,7 @@
   async function loadReleases(){
     try{
       const rows=await Mersal.v4.adminReleases();
-      $("v4ReleaseList").innerHTML=rows.map(r=>\`<div class="v4-card"><b>\${esc(r.title)} · \${esc(r.version)}</b><div class="v4-muted">\${esc(r.target_portal)} · \${esc(r.status)} · \${r.mandatory?"إلزامي":"اختياري"}</div><div>\${esc(r.release_notes)}</div><div class="v4-muted">\${r.deployment_ready?"تم التحقق من النشر":"لم يتم التحقق من النشر بعد"}</div></div>\`).join("")||'<div class="v4-card">لا توجد إصدارات بعد.</div>';
+      $("v4ReleaseList").innerHTML=rows.map(r=>`<div class="v4-card"><b>${esc(r.title)} · ${esc(r.version)}</b><div class="v4-muted">${esc(r.target_portal)} · ${esc(r.status)} · ${r.mandatory?"إلزامي":"اختياري"}</div><div>${esc(r.release_notes)}</div><div class="v4-muted">${r.deployment_ready?"تم التحقق من النشر":"لم يتم التحقق من النشر بعد"}</div></div>`).join("")||'<div class="v4-card">لا توجد إصدارات بعد.</div>';
     }catch(e){status("v4ReleaseMsg","تعذر تحميل الإصدارات: "+e.message,true);}
   }
   async function createRelease(){
