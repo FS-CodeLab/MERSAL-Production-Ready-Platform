@@ -46,7 +46,7 @@
       "admin.set_provider_auto_payout":()=>callRpc("admin_set_provider_auto_payout",{p_provider_id:payload.provider_id,p_enabled:payload.enabled===true}),
       "admin.save_provider":async()=>{
         let secret=null;if(payload.secret_json){try{secret=JSON.parse(payload.secret_json)}catch{throw new Error("بيانات الاعتماد يجب أن تكون JSON صحيحة")}}
-        return callRpc("admin_save_integration_provider",{p_id:payload.id,p_category:payload.category,p_display_name:payload.display_name,p_provider_name:payload.provider_name,p_is_enabled:payload.enabled===true,p_environment:payload.environment,p_public_config:{logo_url:payload.logo_url||null,api_base_url:payload.api_base_url||null,webhook_url:payload.webhook_url||null},p_secret:secret});
+        return callRpc("admin_save_integration_provider",{p_id:payload.id,p_category:payload.category,p_display_name:payload.display_name,p_provider_name:payload.provider_name,p_is_enabled:payload.enabled===true,p_environment:payload.environment,p_public_config:{logo_url:payload.logo_url||null,api_base_url:payload.api_base_url||null,webhook_url:payload.webhook_url||null,vapid_public_key:payload.vapid_public_key||null},p_secret:secret});
       },
       "admin.claim_first_admin":()=>callRpc("claim_first_admin",{})
     };
