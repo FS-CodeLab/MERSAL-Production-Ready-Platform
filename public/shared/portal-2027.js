@@ -11,7 +11,7 @@ function currentSignupRole(){const p=location.pathname.toLowerCase();if(p.includ
 function injectSignup(){
  const role=currentSignupRole(),login=$("login");if(!login||!role||$("m27signup"))return;
  const roleLabel=role==="citizen"?"مواطن":role==="captain"?"كابتن توصيل — بانتظار موافقة الإدارة":"مطعم / كافيه / متجر — بانتظار موافقة الإدارة";
- const identityField=role==="citizen"?"":'<label>رقم الهوية الوطنية (9 أرقام)</label><input id="m27SignupIdentity" inputmode="numeric" maxlength="9" autocomplete="off" placeholder="أدخل رقم الهوية كما هو في البطاقة">';
+ const identityField=role==="citizen"?"":'<label>رقم الهوية الوطنية (9 أرقام)</label><input id="m27SignupIdentity" inputmode="numeric" maxlength="9" autocomplete="off" placeholder="أدخل رقم الهوية كما هو في البطاقة"><label>صورة الهوية - الوجه الأمامي</label><input id="m27SignupIdFront" type="file" accept="image/jpeg,image/png,image/webp,application/pdf"><label>صورة الهوية - الوجه الخلفي</label><input id="m27SignupIdBack" type="file" accept="image/jpeg,image/png,image/webp,application/pdf">';
  const box=document.createElement("div");box.id="m27signup";box.className="card";box.style.marginTop="16px";
  box.innerHTML='<h3>إنشاء حساب '+roleLabel+'</h3><p>يتم إنشاء محفظة مستقلة تلقائياً. الحساب المهني لا يعمل قبل مراجعة الإدارة واعتماده.</p><label>الاسم الكامل</label><input id="m27SignupName" autocomplete="name" placeholder="الاسم كما يظهر في الهوية"><label>رقم الجوال</label><input id="m27SignupPhone" autocomplete="tel" placeholder="+97059XXXXXXX">'+identityField+'<label>كلمة المرور</label><input id="m27SignupPassword" type="password" autocomplete="new-password" placeholder="8 أحرف على الأقل"><div class="notice">نوع الحساب: <b>'+roleLabel+'</b></div><button id="m27SignupStart" type="button">إنشاء الحساب وإرسال رمز التحقق</button><div id="m27SignupOtpWrap" class="hidden"><label>رمز التحقق SMS</label><input id="m27SignupOtp" inputmode="numeric" autocomplete="one-time-code" placeholder="رمز التحقق"><button id="m27SignupVerify" type="button">تأكيد الرقم وإكمال التسجيل</button></div><div id="m27SignupMsg" class="notice hidden"></div>';
  login.appendChild(box);
@@ -20,8 +20,11 @@ function injectSignup(){
   try{
    const name=$("m27SignupName").value.trim(),phone=Mersal.normalizePhone($("m27SignupPhone").value),password=$("m27SignupPassword").value;
    const identityNumber=role==="citizen"?"":$("m27SignupIdentity").value.replace(/[^0-9٠-٩۰-۹]/g,"");
+   const idFront=role==="citizen"?null:$("m27SignupIdFront").files[0],idBack=role==="citizen"?null:$("m27SignupIdBack").files[0];
    if(name.length<3||password.length<8)throw Error("أدخل الاسم الكامل وكلمة مرور لا تقل عن 8 أحرف");
    if(role!=="citizen"&&!/^[0-9٠-٩۰-۹]{9}$/.test(identityNumber))throw Error("رقم الهوية يجب أن يتكون من 9 أرقام");
+   if(role!=="citizen"&&(!idFront||!idBack))throw Error("أرفق صورة الوجه الأمامي والخلفي للهوية");
+   if(role!=="citizen"&&[idFront,idBack].some(f=>f.size>5242880))throw Error("حجم كل صورة هوية يجب ألا يتجاوز 5 ميغابايت");
    if(!phone)throw Error("أدخل رقم جوال صحيحاً");
    b.disabled=true;
    const r=await Mersal.db.auth.signUp({phone,password,options:{data:{full_name:name}}});
@@ -46,6 +49,8 @@ async function finishSignup(){
  if(data.role!=="citizen"){
   const identityType=data.role==="merchant"?"business_owner_id":"national_id";
   await Mersal.v4.submitIdentity(identityType,data.identityNumber);
+  await Mersal.v4.uploadIdentityDocument(identityType,"front",$("m27SignupIdFront").files[0]);
+  await Mersal.v4.uploadIdentityDocument(identityType,"back",$("m27SignupIdBack").files[0]);
   await Mersal.api("professional.request_role",{role:data.role});
   pendingSignup=null;
   msg("m27SignupMsg","تم التحقق من رقم الجوال وإرسال الهوية وطلب الانضمام. سيبقى الحساب المهني بانتظار اعتماد الإدارة. يمكنك تسجيل الدخول إلى بوابة الكابتن أو المنشأة بعد الموافقة.");
@@ -59,14 +64,17 @@ async function finishSignup(){
 function professionalJoin(){
  if(!$("profile")||$("m27join"))return;
  const box=document.createElement("div");box.id="m27join";box.className="card m27-tools";
- box.innerHTML='<h3>انضم إلى شركاء مِرسال</h3><p>أدخل رقم هويتك أولاً. لا يتم تفعيل أي حساب مهني قبل مراجعة الإدارة.</p><label>رقم الهوية الوطنية (9 أرقام)</label><input id="m27JoinIdentity" inputmode="numeric" maxlength="9" placeholder="رقم الهوية"><div class="m27-grid"><button id="m27JoinCaptain" class="secondary">طلب حساب كابتن</button><button id="m27JoinMerchant" class="secondary">طلب حساب مطعم أو متجر</button></div><div id="m27JoinMsg" class="notice hidden"></div>';
+ box.innerHTML='<h3>انضم إلى شركاء مِرسال</h3><p>أدخل رقم هويتك أولاً. لا يتم تفعيل أي حساب مهني قبل مراجعة الإدارة.</p><label>رقم الهوية الوطنية (9 أرقام)</label><input id="m27JoinIdentity" inputmode="numeric" maxlength="9" placeholder="رقم الهوية"><label>صورة الهوية - الوجه الأمامي</label><input id="m27JoinIdFront" type="file" accept="image/jpeg,image/png,image/webp,application/pdf"><label>صورة الهوية - الوجه الخلفي</label><input id="m27JoinIdBack" type="file" accept="image/jpeg,image/png,image/webp,application/pdf"><div class="m27-grid"><button id="m27JoinCaptain" class="secondary">طلب حساب كابتن</button><button id="m27JoinMerchant" class="secondary">طلب حساب مطعم أو متجر</button></div><div id="m27JoinMsg" class="notice hidden"></div>';
  $("profile").appendChild(box);
  const send=async role=>{
   const identity=$("m27JoinIdentity").value.replace(/[^0-9٠-٩۰-۹]/g,"");
   if(!/^[0-9٠-٩۰-۹]{9}$/.test(identity))return msg("m27JoinMsg","أدخل رقم هوية صحيحاً مكوناً من 9 أرقام.",true);
+  const front=$("m27JoinIdFront").files[0],back=$("m27JoinIdBack").files[0];if(!front||!back)return msg("m27JoinMsg","أرفق الوجه الأمامي والخلفي للهوية.",true);if([front,back].some(f=>f.size>5242880))return msg("m27JoinMsg","حجم كل صورة يجب ألا يتجاوز 5 ميغابايت.",true);
   try{
    const identityType=role==="merchant"?"business_owner_id":"national_id";
    await Mersal.v4.submitIdentity(identityType,identity);
+   await Mersal.v4.uploadIdentityDocument(identityType,"front",front);
+   await Mersal.v4.uploadIdentityDocument(identityType,"back",back);
    await Mersal.api("professional.request_role",{role});
    msg("m27JoinMsg","تم إرسال الهوية وطلب الانضمام. سيبقى الحساب بانتظار اعتماد الإدارة.");
   }catch(e){msg("m27JoinMsg",e.message,true)}
