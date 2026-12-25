@@ -1,0 +1,19 @@
+{
+  "name": "مِرسال - الكابتن",
+  "short_name": "مِرسال كابتن",
+  "start_url": "/captain/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0b1d34",
+  "theme_color": "#10243d",
+  "lang": "ar",
+  "dir": "rtl",
+  "icons": [
+    {
+      "src": "/icons/mersal.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
