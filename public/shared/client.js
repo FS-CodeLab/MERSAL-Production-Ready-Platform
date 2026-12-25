@@ -34,7 +34,33 @@
     }
     return j.data;
   }
-  window.Mersal={db,api,normalizePhone,
+  const v4={
+    async rpc(name,args={}){const {data,error}=await db.rpc(name,args);if(error)throw error;return data;},
+    async submitTopup(providerId,amount,reference,receiptPath,idempotencyKey=crypto.randomUUID()){
+      return this.rpc("submit_wallet_topup_request",{p_provider_id:providerId,p_amount:Number(amount),p_idempotency_key:idempotencyKey,p_provider_reference:String(reference||"").trim(),p_receipt_path:receiptPath});
+    },
+    async checkReceiptReference(reference){return this.rpc("check_receipt_reference",{p_reference:String(reference||"").trim()});},
+    async submitIdentity(identityType,identityNumber){return this.rpc("submit_identity",{p_identity_type:identityType,p_identity_number:String(identityNumber||"").trim()});},
+    async requestIdentityChange(identityType,identityNumber,reason){return this.rpc("request_identity_change",{p_identity_type:identityType,p_identity_number:String(identityNumber||"").trim(),p_reason:reason});},
+    async identityStatus(){return this.rpc("get_my_identity_status",{});},
+    async adminPermissions(userId){return this.rpc("admin_list_user_permissions",{p_user_id:userId});},
+    async setPermission(userId,permissionKey,effect,reason){return this.rpc("admin_set_user_permission",{p_user_id:userId,p_permission_key:permissionKey,p_effect:effect,p_reason:reason});},
+    async adminIdentities(){return this.rpc("admin_list_identities",{});},
+    async reviewIdentity(userId,identityType,approve,reason){return this.rpc("admin_review_identity",{p_user_id:userId,p_identity_type:identityType,p_approve:approve===true,p_reason:reason||""});},
+    async reviewIdentityChange(requestId,approve,reason){return this.rpc("admin_review_identity_change",{p_request_id:requestId,p_approve:approve===true,p_reason:reason||""});},
+    async supportCreate(subject,portalRole){const {data:{user}}=await db.auth.getUser();if(!user)throw new Error("يلزم تسجيل الدخول");const {data,error}=await db.from("support_conversations").insert({owner_user_id:user.id,portal_role:portalRole,subject}).select().single();if(error)throw error;return data;},
+    async supportSend(conversationId,body,attachments=[]){const {data:{user}}=await db.auth.getUser();if(!user)throw new Error("يلزم تسجيل الدخول");const {data,error}=await db.from("support_messages").insert({conversation_id:conversationId,sender_user_id:user.id,body,attachments}).select().single();if(error)throw error;return data;},
+    async supportList(){const {data,error}=await db.from("support_conversations").select("*").order("updated_at",{ascending:false}).limit(100);if(error)throw error;return data||[];},
+    async supportMessages(conversationId){const {data,error}=await db.from("support_messages").select("*").eq("conversation_id",conversationId).order("created_at");if(error)throw error;return data||[];},
+    async closeSupport(conversationId){return this.rpc("support_close_conversation",{p_conversation_id:conversationId});},
+    async complaintCreate(payload){const {data:{user}}=await db.auth.getUser();if(!user)throw new Error("يلزم تسجيل الدخول");const {data,error}=await db.from("complaints").insert({...payload,reporter_id:user.id}).select().single();if(error)throw error;return data;},
+    async reviewSubmit(payload){const {data:{user}}=await db.auth.getUser();if(!user)throw new Error("يلزم تسجيل الدخول");const {data,error}=await db.from("order_reviews").insert({...payload,user_id:user.id}).select().single();if(error)throw error;return data;},
+    async deliveryProof(payload){const {data:{user}}=await db.auth.getUser();if(!user)throw new Error("يلزم تسجيل الدخول");const {data,error}=await db.from("order_delivery_proofs").insert({...payload,captain_id:user.id}).select().single();if(error)throw error;return data;},
+    async stockMovement(payload){const {data:{user}}=await db.auth.getUser();if(!user)throw new Error("يلزم تسجيل الدخول");const {data,error}=await db.from("product_stock_movements").insert({...payload,actor_id:user.id}).select().single();if(error)throw error;return data;},
+    async currentRelease(portal){const {data,error}=await db.from("app_releases").select("*").in("target_portal",[portal,"all"]).eq("status","published").order("published_at",{ascending:false}).limit(1);if(error)throw error;return data?.[0]||null;},
+    async registerInstall(portal,version,deviceId){const {data:{user}}=await db.auth.getUser();const {error}=await db.from("app_update_installations").upsert({user_id:user?.id||null,target_portal:portal,version,device_id:deviceId,last_seen_at:new Date().toISOString()},{onConflict:"target_portal,device_id"});if(error)throw error;}
+  };
+  window.Mersal={db,api,normalizePhone,v4,
     async login(phone,password){
       const normalized=normalizePhone(phone);
       if(!password)throw new Error("أدخل كلمة المرور");
