@@ -53,6 +53,9 @@
     }catch(e){error.textContent=e.message||"تعذر تنفيذ العملية";error.classList.remove("hidden");btn.disabled=false;}
   }
   window.reviewApplication=(userId,role,approved)=>open("application",userId,approved===true,role);
+  window.__reviewApplicationV4=(userId,role,approved)=>open("application",userId,approved===true,role);
+  window.__reviewTopupV4=(id,approved)=>open("topup",id,approved===true);
+  window.__reviewWithdrawalV4=(id,paid)=>open("withdrawal",id,paid===true);
   window.reviewTopup=(id,approved)=>open("topup",id,approved===true);
   window.reviewWithdrawal=(id,paid)=>open("withdrawal",id,paid===true);
 })();
