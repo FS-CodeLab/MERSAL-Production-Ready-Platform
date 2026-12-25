@@ -35,7 +35,7 @@
 
     [
       ["v4Permissions","صلاحيات الحسابات"],["v4Identity","توثيق الهوية"],
-      ["v4Support","مركز المحادثات"],["v4Dispatch","التوزيع الذكي"],["v4Health","صحة النظام"],["v4Releases","إصدارات التطبيق"]
+      ["v4Support","مركز المحادثات"],["v4Dispatch","التوزيع الذكي"],["v4Health","صحة النظام"],["v4Markup","هوامش المنتجات"],["v4Releases","إصدارات التطبيق"]
     ].forEach(([id,label])=>{
       const a=document.createElement("a");a.href="#"+id;a.textContent=label;a.dataset.v4tab=id;nav.appendChild(a);
     });
@@ -76,6 +76,12 @@
       <div id="v4HealthSummary" class="v4-grid"></div>
       <h3 style="margin-top:16px">حالة مزودات الخدمات</h3><div id="v4HealthProviders" class="v4-list"></div>
       <div id="v4HealthMsg" class="notice hidden"></div>`);
+    addPanel("v4Markup","إدارة هوامش المنتجات",`
+      <p class="v4-muted">يُضاف هامش المنصة إلى سعر المنتج ويظهر للمواطن ضمن سعر المنتج، بينما تبقى أجرة التوصيل منفصلة.</p>
+      <label>سبب التعديل</label><input id="v4MarkupReason" placeholder="سبب تعديل هامش المنتج">
+      <button class="secondary" id="v4MarkupReload">تحديث المنتجات</button>
+      <div id="v4MarkupList" class="v4-list"></div>
+      <div id="v4MarkupMsg" class="notice hidden"></div>`);
     addPanel("v4Releases","إدارة إصدارات التطبيق",`
       <div class="v4-grid">
         <div><label>البوابة</label><select id="v4ReleasePortal"><option value="all">جميع البوابات</option><option value="citizen">المواطن</option><option value="captain">الكابتن</option><option value="merchant">المطعم / التاجر</option><option value="admin">الإدارة</option></select></div>
@@ -98,6 +104,7 @@
       if(a.dataset.v4tab==="v4Support")loadSupport();
       if(a.dataset.v4tab==="v4Dispatch")loadDispatch();
       if(a.dataset.v4tab==="v4Health")loadHealth();
+      if(a.dataset.v4tab==="v4Markup")loadProductMarkup();
       if(a.dataset.v4tab==="v4Releases")loadReleases();
     });
     $("v4PermUser").addEventListener("change",()=>loadPermissions($("v4PermUser").value));
@@ -111,6 +118,7 @@
     $("v4DispatchDirectAssign").addEventListener("click",directAssignCaptain);
     $("v4DispatchMode").addEventListener("change",renderDispatchMode);
     $("v4HealthReload").addEventListener("click",loadHealth);
+    $("v4MarkupReload").addEventListener("click",loadProductMarkup);
     $("v4SupportAssign").addEventListener("click",assignSupport);
     $("v4ReleaseReload").addEventListener("click",loadReleases);
     $("v4ReleaseCreate").addEventListener("click",createRelease);
@@ -119,6 +127,7 @@
     else if(location.hash==="#v4Support"){$("v4Support").classList.add("active");loadSupport();}
     else if(location.hash==="#v4Dispatch"){$("v4Dispatch").classList.add("active");loadDispatch();}
     else if(location.hash==="#v4Health"){$("v4Health").classList.add("active");loadHealth();}
+    else if(location.hash==="#v4Markup"){$("v4Markup").classList.add("active");loadProductMarkup();}
     else if(location.hash==="#v4Releases"){$("v4Releases").classList.add("active");loadReleases();}
   }
 
@@ -321,6 +330,22 @@
       $("v4HealthProviders").innerHTML=(d.providers||[]).map(p=>'<div class="v4-card"><b>'+esc(p.display_name||p.provider_key)+'</b><div class="v4-muted">'+esc(p.category||"")+' · '+esc(p.environment||"")+'</div><div>'+(p.is_enabled?"مفعّل":"معطّل")+' · '+esc(p.connection_status||"غير معروف")+'</div></div>').join("")||'<div class="v4-muted">لا توجد مزودات مسجلة.</div>';
       status("v4HealthMsg","آخر فحص: "+new Date(d.generated_at).toLocaleString("ar"));
     }catch(e){status("v4HealthMsg","تعذر قراءة مؤشرات النظام: "+e.message,true);}
+  }
+  async function loadProductMarkup(){
+    try{
+      const rows=await Mersal.v4.productsForMarkup();
+      $("v4MarkupList").innerHTML=(rows||[]).map(p=>`<div class="v4-card"><b>${esc(p.name)}</b><div class="v4-muted">${esc(p.merchant_name||"منشأة")} · سعر المنشأة: ${Number(p.price||0).toFixed(2)} ₪ · ${p.is_available?"متاح":"موقوف"}</div><label>هامش المنصة بالشيكل</label><input type="number" min="0" max="1000" step="0.01" value="${Number(p.platform_markup||0)}" data-markup-value="${esc(p.id)}"><button data-markup-save="${esc(p.id)}">حفظ الهامش</button></div>`).join("")||'<div class="v4-muted">لا توجد منتجات.</div>';
+      $("v4MarkupList").querySelectorAll("[data-markup-save]").forEach(b=>b.addEventListener("click",()=>saveProductMarkup(b.dataset.markupSave)));
+      status("v4MarkupMsg","تم تحميل "+(rows||[]).length+" منتجاً.");
+    }catch(e){status("v4MarkupMsg","تعذر تحميل المنتجات: "+e.message,true);}
+  }
+  async function saveProductMarkup(id){
+    const input=$("v4MarkupList").querySelector('[data-markup-value="'+CSS.escape(id)+'"]');
+    const markup=Number(input?.value),reason=$("v4MarkupReason").value.trim();
+    if(!Number.isFinite(markup)||markup<0||markup>1000)return status("v4MarkupMsg","أدخل هامشاً صحيحاً بين 0 و1000 شيكل.",true);
+    if(reason.length<4)return status("v4MarkupMsg","اكتب سبب تعديل الهامش.",true);
+    try{await Mersal.v4.setProductMarkup(id,markup,reason);status("v4MarkupMsg","تم تحديث هامش المنتج.");await loadProductMarkup();}
+    catch(e){status("v4MarkupMsg","تعذر تحديث الهامش: "+e.message,true);}
   }
   async function loadReleases(){
     try{
