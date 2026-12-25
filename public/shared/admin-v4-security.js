@@ -35,7 +35,7 @@
 
     [
       ["v4Permissions","صلاحيات الحسابات"],["v4Identity","توثيق الهوية"],
-      ["v4Support","مركز المحادثات"],["v4Dispatch","التوزيع الذكي"],["v4Health","صحة النظام"],["v4Markup","هوامش المنتجات"],["v4Releases","إصدارات التطبيق"]
+      ["v4Support","مركز المحادثات"],["v4Dispatch","التوزيع الذكي"],["v4Health","صحة النظام"],["v4Markup","هوامش المنتجات"],["v4Complaints","الشكاوى والنزاعات"],["v4Releases","إصدارات التطبيق"]
     ].forEach(([id,label])=>{
       const a=document.createElement("a");a.href="#"+id;a.textContent=label;a.dataset.v4tab=id;nav.appendChild(a);
     });
@@ -82,6 +82,10 @@
       <button class="secondary" id="v4MarkupReload">تحديث المنتجات</button>
       <div id="v4MarkupList" class="v4-list"></div>
       <div id="v4MarkupMsg" class="notice hidden"></div>`);
+    addPanel("v4Complaints","إدارة الشكاوى والنزاعات",`
+      <div class="v4-actions"><button id="v4ComplaintsReload">تحديث الشكاوى</button></div>
+      <div id="v4ComplaintsList" class="v4-list"></div>
+      <div id="v4ComplaintsMsg" class="notice hidden"></div>`);
     addPanel("v4Releases","إدارة إصدارات التطبيق",`
       <div class="v4-grid">
         <div><label>البوابة</label><select id="v4ReleasePortal"><option value="all">جميع البوابات</option><option value="citizen">المواطن</option><option value="captain">الكابتن</option><option value="merchant">المطعم / التاجر</option><option value="admin">الإدارة</option></select></div>
@@ -105,6 +109,7 @@
       if(a.dataset.v4tab==="v4Dispatch")loadDispatch();
       if(a.dataset.v4tab==="v4Health")loadHealth();
       if(a.dataset.v4tab==="v4Markup")loadProductMarkup();
+      if(a.dataset.v4tab==="v4Complaints")loadComplaints();
       if(a.dataset.v4tab==="v4Releases")loadReleases();
     });
     $("v4PermUser").addEventListener("change",()=>loadPermissions($("v4PermUser").value));
@@ -119,6 +124,7 @@
     $("v4DispatchMode").addEventListener("change",renderDispatchMode);
     $("v4HealthReload").addEventListener("click",loadHealth);
     $("v4MarkupReload").addEventListener("click",loadProductMarkup);
+    $("v4ComplaintsReload").addEventListener("click",loadComplaints);
     $("v4SupportAssign").addEventListener("click",assignSupport);
     $("v4ReleaseReload").addEventListener("click",loadReleases);
     $("v4ReleaseCreate").addEventListener("click",createRelease);
@@ -128,6 +134,7 @@
     else if(location.hash==="#v4Dispatch"){$("v4Dispatch").classList.add("active");loadDispatch();}
     else if(location.hash==="#v4Health"){$("v4Health").classList.add("active");loadHealth();}
     else if(location.hash==="#v4Markup"){$("v4Markup").classList.add("active");loadProductMarkup();}
+    else if(location.hash==="#v4Complaints"){$("v4Complaints").classList.add("active");loadComplaints();}
     else if(location.hash==="#v4Releases"){$("v4Releases").classList.add("active");loadReleases();}
   }
 
@@ -346,6 +353,20 @@
     if(reason.length<4)return status("v4MarkupMsg","اكتب سبب تعديل الهامش.",true);
     try{await Mersal.v4.setProductMarkup(id,markup,reason);status("v4MarkupMsg","تم تحديث هامش المنتج.");await loadProductMarkup();}
     catch(e){status("v4MarkupMsg","تعذر تحديث الهامش: "+e.message,true);}
+  }
+  async function loadComplaints(){
+    try{
+      const rows=await Mersal.v4.adminComplaints();
+      $("v4ComplaintsList").innerHTML=(rows||[]).map(c=>`<div class="v4-card"><div class="v4-actions"><b>${esc(c.category)} · ${esc(c.status)}</b><span class="v4-muted">${new Date(c.created_at).toLocaleString("ar")}</span></div><p>المبلّغ: ${esc(c.reporter_name||c.reporter_id)} · رقم الشكوى: ${esc(c.id)}</p><p>الطلب: ${esc(c.order_id||"شكوى عامة")}</p><p>${esc(c.description)}</p><p class="v4-muted">الطرف المستهدف: ${esc(c.target_name||"غير محدد")}</p><textarea rows="2" data-complaint-resolution="${esc(c.id)}" placeholder="اكتب القرار أو الإجراء المتخذ"></textarea><div class="v4-actions"><button data-complaint-resolve="${esc(c.id)}" data-status="resolved">اعتماد الحل</button><button class="secondary" data-complaint-resolve="${esc(c.id)}" data-status="rejected">رفض الشكوى</button></div><small class="v4-muted">${esc(c.resolution||"لا يوجد قرار مسجل")}</small></div>`).join("")||'<div class="v4-muted">لا توجد شكاوى حالياً.</div>';
+      $("v4ComplaintsList").querySelectorAll("[data-complaint-resolve]").forEach(b=>b.addEventListener("click",()=>resolveComplaint(b.dataset.complaintResolve,b.dataset.status)));
+      status("v4ComplaintsMsg","تم تحميل "+(rows||[]).length+" شكوى.");
+    }catch(e){status("v4ComplaintsMsg","تعذر تحميل الشكاوى: "+e.message,true);}
+  }
+  async function resolveComplaint(id,nextStatus){
+    const input=$("v4ComplaintsList").querySelector('[data-complaint-resolution="'+CSS.escape(id)+'"]'),resolution=input?.value.trim();
+    if(!resolution||resolution.length<4)return status("v4ComplaintsMsg","اكتب قراراً واضحاً قبل اعتماد الشكوى.",true);
+    try{await Mersal.v4.resolveComplaint(id,nextStatus,resolution);status("v4ComplaintsMsg","تم تحديث الشكوى.");await loadComplaints();}
+    catch(e){status("v4ComplaintsMsg","تعذر تحديث الشكوى: "+e.message,true);}
   }
   async function loadReleases(){
     try{
