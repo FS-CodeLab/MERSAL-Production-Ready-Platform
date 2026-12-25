@@ -84,6 +84,8 @@
     },
     async recordReceiptAttempt(source,reference){return this.rpc("record_receipt_verification_attempt",{p_source:source,p_reference:String(reference||"").trim()});},
     async checkReceiptReference(reference){return this.rpc("check_receipt_reference",{p_reference:String(reference||"").trim()});},
+    async uploadIdentityDocument(identityType,side,file){const {data:{user}}=await db.auth.getUser();if(!user)throw new Error("يلزم تسجيل الدخول");if(!file||file.size>5242880||!["image/jpeg","image/png","image/webp","application/pdf"].includes(file.type))throw new Error("ملف الهوية يجب أن يكون صورة أو PDF وبحجم لا يتجاوز 5 ميغابايت");const path=user.id+"/"+identityType+"/"+side+"/"+crypto.randomUUID()+"_"+String(file.name||"identity").replace(/[^a-zA-Z0-9._-]/g,"_");const {error}=await db.storage.from("identity-documents").upload(path,file,{upsert:false,contentType:file.type});if(error)throw error;const {data,error:rpcError}=await db.rpc("submit_identity_document",{p_identity_type:identityType,p_document_side:side,p_storage_path:path,p_mime_type:file.type,p_file_size:file.size});if(rpcError)throw rpcError;return data;},
+    async reviewIdentityDocument(id,approved,reason){return this.rpc("admin_review_identity_document",{p_document_id:id,p_approve:approved===true,p_reason:reason});},
     async submitIdentity(identityType,identityNumber){return this.rpc("submit_identity",{p_identity_type:identityType,p_identity_number:String(identityNumber||"").trim()});},
     async requestIdentityChange(identityType,identityNumber,reason){return this.rpc("request_identity_change",{p_identity_type:identityType,p_identity_number:String(identityNumber||"").trim(),p_reason:reason});},
     async identityStatus(){return this.rpc("get_my_identity_status",{});},
