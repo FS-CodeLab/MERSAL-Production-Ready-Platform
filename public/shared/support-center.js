@@ -7,17 +7,19 @@
  let active=null,channel=null;
  function setup(){
   if($("mersalSupportCenter"))return;
-  const main=document.querySelector("main");if(!main)return;
+  const main=$("app");if(!main)return;
   const panel=document.createElement("section");panel.id="mersalSupportCenter";panel.className="card";panel.style.marginTop="18px";
   panel.innerHTML='<div class="section-title"><h2>مركز المحادثات مع إدارة مِرسال</h2><button id="msSupportReload" class="secondary">تحديث</button></div><div class="v4-two" style="display:grid;grid-template-columns:1fr 1.3fr;gap:14px"><div><label>موضوع المحادثة الجديدة</label><input id="msSupportSubject" placeholder="اكتب موضوع طلب المساعدة"><button id="msSupportCreate">فتح محادثة جديدة</button><div id="msSupportList" class="list"></div></div><div><h3 id="msSupportTitle">اختر محادثة</h3><div id="msSupportMessages" class="list"></div><label>رسالتك</label><textarea id="msSupportBody" rows="3" placeholder="اكتب رسالتك للإدارة"></textarea><label>مرفقات (حتى 5 ميغابايت لكل ملف)</label><input id="msSupportFiles" type="file" multiple accept="image/*,.pdf"><div class="v4-actions"><button id="msSupportSend">إرسال الرسالة</button><button id="msSupportClose" class="secondary">إغلاق المحادثة</button></div><div id="msSupportMsg" class="notice hidden"></div></div></div>';
   main.appendChild(panel);
   $("msSupportReload").onclick=loadList;$("msSupportCreate").onclick=createConversation;$("msSupportSend").onclick=sendMessage;$("msSupportClose").onclick=closeConversation;
-  loadList();
+  if(!main.classList.contains("hidden"))loadList();
+  const observer=new MutationObserver(()=>{if(!main.classList.contains("hidden"))loadList();});observer.observe(main,{attributes:true,attributeFilter:["class"]});
   if(Mersal.db?.channel){
    channel=Mersal.db.channel("mersal-support-"+role).on("postgres_changes",{event:"*",schema:"public",table:"support_messages"},e=>{if(active&&e.new?.conversation_id===active.id)loadMessages(active.id);loadList();}).subscribe();
   }
  }
  async function loadList(){
+  if(!await Mersal.session())return;
   try{
    const rows=await Mersal.v4.supportList();
    $("msSupportList").innerHTML=rows.map(c=>'<button class="item" data-ms-conv="'+esc(c.id)+'" style="width:100%;text-align:right"><b>'+esc(c.subject)+'</b><small>'+esc(c.status)+' · '+new Date(c.updated_at).toLocaleString("ar")+'</small></button>').join("")||'<div class="empty">لا توجد محادثات بعد.</div>';
