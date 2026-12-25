@@ -44,7 +44,7 @@
         <div><label>الحساب المستهدف</label><select id="v4PermUser"><option value="">تحميل الحسابات...</option></select></div>
         <div><label>سبب التعديل (إلزامي)</label><input id="v4PermReason" placeholder="سبب واضح لا يقل عن 5 أحرف"></div>
       </div>
-      <div id="v4PermUserInfo" class="v4-muted" style="margin:12px 0"></div>
+      <div id="v4PermUserInfo" class="v4-muted" style="margin:12px 0"></div><div id="v4EmployeeRoleControls" class="v4-actions"></div>
       <div id="v4PermList" class="v4-list"></div>
       <div class="v4-actions"><button id="v4PermSave">حفظ تغييرات الصلاحيات</button><button class="secondary" id="v4PermReload">إعادة تحميل</button></div>
       <div id="v4PermMsg" class="notice hidden"></div>\`);
@@ -108,6 +108,11 @@
     try{
       const d=await Mersal.v4.adminPermissions(userId);currentPermissionUser=d;
       $("v4PermUserInfo").textContent=(d.user.full_name||"")+" · "+(d.user.phone||"")+" · "+(d.roles||[]).map(x=>x.role+(x.approved?"":" (معلق)")).join("، ");
+      const employeeRole=(d.roles||[]).find(x=>x.role==="employee");
+      const employeeButton=document.createElement("button");employeeButton.type="button";
+      employeeButton.textContent=employeeRole?(employeeRole.approved?"تعليق دور الموظف":"اعتماد دور الموظف"):"منح دور موظف";
+      employeeButton.onclick=async()=>{const reason=$("v4PermReason").value.trim();if(reason.length<5)return status("v4PermMsg","اكتب سبب منح أو تغيير دور الموظف (5 أحرف على الأقل).",true);employeeButton.disabled=true;try{await Mersal.v4.setEmployeeRole(userId,!employeeRole||!employeeRole.approved,reason);status("v4PermMsg","تم تحديث دور الموظف وتسجيل السبب.");await loadPermissions(userId);}catch(e){status("v4PermMsg","تعذر تحديث الدور: "+e.message,true);}finally{employeeButton.disabled=false;}};
+      $("v4EmployeeRoleControls").replaceChildren(employeeButton);
       const overrides=new Map((d.overrides||[]).map(x=>[x.permission_key,x]));
       const defaults=new Set((d.defaults||[]).filter(x=>x.enabled).map(x=>x.permission_key));
       const roles=(d.roles||[]).filter(x=>x.approved).map(x=>x.role);
