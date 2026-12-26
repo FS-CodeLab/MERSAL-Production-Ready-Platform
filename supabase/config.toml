@@ -1,10 +1,5 @@
 project_id = "mersal-v4-production"
 
-[auth]
-enabled = true
-site_url = "http://localhost:3000"
-additional_redirect_urls = ["http://localhost:3000/**", "https://*.vercel.app/**"]
-
 [auth.sms]
-enable_signup = true
+enabled = true
 enable_confirmations = false
