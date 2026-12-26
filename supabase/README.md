@@ -9,8 +9,12 @@
 5. migrations/005_admin_rpc_permissions.sql
 6. migrations/006_business_catalog.sql
 
-## Phone Authentication
-فعّل Phone provider واضبط مزود SMS حقيقياً وقوالب OTP في Authentication > Providers. التسجيل يعتمد على رقم الهاتف بصيغة دولية E.164 مثل +970.
+## Phone + Password Authentication (بدون OTP)
+- فعّل Phone provider في Authentication > Providers.
+- عطّل Phone/SMS confirmations حتى لا يُرسل رمز OTP، ويجب أن يعيد signUp جلسة دخول فوراً.
+- لا حاجة لمزود SMS حالياً.
+- استخدم رقم الهاتف بصيغة E.164 مثل +970594344675.
+- راجع `AUTH-NO-OTP.md` و`config.toml`. لا تطبق إعدادات CLI على مشروع مستضاف قبل مراجعة `supabase config diff` والتأكد من project ref.
 
 ## Edge Function
 ~~~sh
